@@ -1,0 +1,56 @@
+! =====================================================
+! DR-SW (2960-24TT) - Site DR Switch
+! =====================================================
+enable
+configure terminal
+hostname DR-SW
+spanning-tree mode rapid-pvst
+service password-encryption
+enable secret Cisco@2026
+ip domain-name pharma.vn
+crypto key generate rsa
+1024
+ip ssh version 2
+username admin privilege 15 secret Admin@2026
+ntp server 10.10.20.11
+logging 10.10.20.11
+snmp-server community PharmaRO RO
+ip access-list standard ACL-MGMT-VTY
+ permit 10.10.40.0 0.0.0.255
+ permit 10.10.99.0 0.0.0.255
+ permit 10.100.0.0 0.0.255.255
+ permit 192.168.40.0 0.0.0.255
+ deny any
+line console 0
+ logging synchronous
+ login local
+line vty 0 4
+ access-class ACL-MGMT-VTY in
+ transport input ssh
+ login local
+ exit
+vlan 20
+ name DR_SERVER
+vlan 99
+ name MGMT
+interface GigabitEthernet0/1
+ description uplink-DR-R-Gi0/2
+ switchport mode trunk
+ switchport trunk allowed vlan 20,99
+ no shutdown
+interface range FastEthernet0/1 - 10
+ description DR-Servers (VLAN 20)
+ switchport mode access
+ switchport access vlan 20
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface Vlan99
+ ip address 10.11.99.11 255.255.255.0
+ no shutdown
+ip default-gateway 10.11.99.1
+end
+write memory

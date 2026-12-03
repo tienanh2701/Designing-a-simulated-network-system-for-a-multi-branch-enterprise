@@ -1,0 +1,83 @@
+! =====================================================
+! ACC-SW2 (2960-24TT) - HQ Access/Server Switch
+! =====================================================
+enable
+configure terminal
+hostname ACC-SW2
+spanning-tree mode rapid-pvst
+service password-encryption
+enable secret Cisco@2026
+ip domain-name pharma.vn
+crypto key generate rsa
+1024
+ip ssh version 2
+username admin privilege 15 secret Admin@2026
+ntp server 10.10.20.11
+logging 10.10.20.11
+snmp-server community PharmaRO RO
+ip access-list standard ACL-MGMT-VTY
+ permit 10.10.40.0 0.0.0.255
+ permit 10.10.99.0 0.0.0.255
+ permit 10.100.0.0 0.0.255.255
+ permit 192.168.40.0 0.0.0.255
+ deny any
+line console 0
+ logging synchronous
+ login local
+line vty 0 4
+ access-class ACL-MGMT-VTY in
+ transport input ssh
+ login local
+ exit
+vlan 30
+ name IOT
+vlan 60
+ name GUEST
+vlan 70
+ name CAM
+vlan 99
+ name MGMT
+ip dhcp snooping
+ip dhcp snooping vlan 30,60,70
+no ip dhcp snooping information option
+ip arp inspection vlan 30,60,70
+interface range GigabitEthernet0/1 - 2
+ description uplinks-CORE1-Gi1/0/4-and-CORE2-Gi1/0/4
+ switchport mode trunk
+ switchport trunk allowed vlan 30,60,70,99
+ ip dhcp snooping trust
+ ip arp inspection trust
+ no shutdown
+interface range FastEthernet0/1 - 6
+ description IoT-Gateway (VLAN 30)
+ switchport mode access
+ switchport access vlan 30
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface range FastEthernet0/7 - 12
+ description Camera-NVR (VLAN 70)
+ switchport mode access
+ switchport access vlan 70
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface range FastEthernet0/13 - 18
+ description AP-Guest-WiFi (VLAN 60)
+ switchport mode access
+ switchport access vlan 60
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface Vlan99
+ ip address 10.10.99.12 255.255.255.0
+ no shutdown
+ip default-gateway 10.10.99.1
+end
+write memory

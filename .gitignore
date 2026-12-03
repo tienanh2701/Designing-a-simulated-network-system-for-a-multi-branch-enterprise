@@ -1,0 +1,16 @@
+# Temporary / duplicate archives
+*.zip
+*.rar
+*.7z
+
+# OS & Editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.tmp
+
+# Python cache
+__pycache__/
+*.pyc
+.venv/

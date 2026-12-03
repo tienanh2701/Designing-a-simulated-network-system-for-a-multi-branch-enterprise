@@ -1,0 +1,63 @@
+! =====================================================
+! BR4-LEG-R (1941) - Router Kho dược Kế thừa (RIPv2)
+! =====================================================
+enable
+configure terminal
+hostname BR4-LEG-R
+service password-encryption
+enable secret Cisco@2026
+ip domain-name pharma.vn
+crypto key generate rsa
+1024
+ip ssh version 2
+username admin privilege 15 secret Admin@2026
+aaa new-model
+tacacs-server host 10.10.20.11 key Tacacs@2026
+aaa authentication login default group tacacs+ local
+aaa authorization exec default group tacacs+ local
+ntp server 10.10.20.11
+logging 10.10.20.11
+snmp-server community PharmaRO RO
+snmp-server community PharmaRW RW
+ip access-list standard ACL-MGMT-VTY
+ permit 10.10.40.0 0.0.0.255
+ permit 10.10.99.0 0.0.0.255
+ permit 10.100.0.0 0.0.255.255
+ permit 192.168.40.0 0.0.0.255
+ deny any
+line console 0
+ logging synchronous
+ login authentication default
+line vty 0 4
+ access-class ACL-MGMT-VTY in
+ transport input ssh
+ login authentication default
+ exit
+interface Loopback0
+ ip address 10.255.4.2 255.255.255.255
+interface GigabitEthernet0/0
+ description to-BR4-SW-Gi0/2-VLAN49
+ ip address 192.168.49.2 255.255.255.252
+ no shutdown
+interface GigabitEthernet0/1
+ description trunk-to-BR4-LEG-SW-Fa0/24
+ no ip address
+ no shutdown
+interface GigabitEthernet0/1.40
+ description Legacy-Warehouse-VLAN40
+ encapsulation dot1Q 40
+ ip address 192.168.40.1 255.255.255.0
+interface GigabitEthernet0/1.41
+ description Legacy-ColdStorage-VLAN41
+ encapsulation dot1Q 41
+ ip address 192.168.41.1 255.255.255.0
+router rip
+ version 2
+ no auto-summary
+ network 192.168.49.0
+ network 192.168.40.0
+ network 192.168.41.0
+ passive-interface GigabitEthernet0/1.40
+ passive-interface GigabitEthernet0/1.41
+end
+write memory

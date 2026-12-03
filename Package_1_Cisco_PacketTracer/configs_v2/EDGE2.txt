@@ -1,0 +1,192 @@
+! =====================================================
+! EDGE2 (2911) - Hub 2 (ISP-B) | AS 65001
+! =====================================================
+! --- BƯỚC 0: KÍCH HOẠT GÓI BẢO MẬT (CHỈ LÀM 1 LẦN NẾU CHƯA BẬT) ---
+enable
+configure terminal
+license boot module c2900 technology-package securityk9
+yes
+end
+write memory
+reload
+! --- SAU KHI RELOAD XONG, DÁN KHỐI CẤU HÌNH CHÍNH DƯỚI ĐÂY ---
+enable
+configure terminal
+hostname EDGE2
+service password-encryption
+enable secret Cisco@2026
+ip domain-name pharma.vn
+crypto key generate rsa
+1024
+ip ssh version 2
+username admin privilege 15 secret Admin@2026
+aaa new-model
+tacacs-server host 10.10.20.11 key Tacacs@2026
+aaa authentication login default group tacacs+ local
+aaa authorization exec default group tacacs+ local
+ntp server 10.10.20.11
+logging 10.10.20.11
+snmp-server community PharmaRO RO
+snmp-server community PharmaRW RW
+ip access-list standard ACL-MGMT-VTY
+ permit 10.10.40.0 0.0.0.255
+ permit 10.10.99.0 0.0.0.255
+ permit 10.100.0.0 0.0.255.255
+ permit 192.168.40.0 0.0.0.255
+ deny any
+line console 0
+ logging synchronous
+ login authentication default
+line vty 0 4
+ access-class ACL-MGMT-VTY in
+ transport input ssh
+ login authentication default
+ exit
+ip access-list extended ACL-QOS-POS-COLD
+ permit ip any host 10.10.20.10
+ permit ip any host 10.10.20.11
+ permit ip any host 10.11.20.10
+ permit ip host 10.10.20.10 any
+ permit ip host 10.10.20.11 any
+ permit ip host 10.11.20.10 any
+class-map match-any CM-VOIP
+ match ip dscp ef
+class-map match-any CM-POS-COLD
+ match access-group name ACL-QOS-POS-COLD
+policy-map PM-WAN-QOS
+ class CM-VOIP
+  priority percent 20
+ class CM-POS-COLD
+  bandwidth percent 35
+ class class-default
+  bandwidth percent 45
+ exit
+crypto isakmp policy 10
+ encryption aes 256
+ hash sha
+ authentication pre-share
+ group 5
+crypto isakmp key Pharma@2026 address 198.51.100.6
+crypto isakmp key Pharma@2026 address 198.51.100.10
+crypto isakmp key Pharma@2026 address 198.51.100.14
+crypto isakmp key Pharma@2026 address 198.51.100.18
+crypto isakmp key Pharma@2026 address 198.51.100.22
+crypto ipsec transform-set TS esp-aes 256 esp-sha-hmac
+ip access-list extended VPN-DCI2
+ permit gre host 198.51.100.2 host 198.51.100.6
+crypto map CMAP-B 10 ipsec-isakmp
+ set peer 198.51.100.6
+ set transform-set TS
+ match address VPN-DCI2
+ip access-list extended VPN-BR1
+ permit gre host 198.51.100.2 host 198.51.100.10
+crypto map CMAP-B 20 ipsec-isakmp
+ set peer 198.51.100.10
+ set transform-set TS
+ match address VPN-BR1
+ip access-list extended VPN-BR2
+ permit gre host 198.51.100.2 host 198.51.100.14
+crypto map CMAP-B 30 ipsec-isakmp
+ set peer 198.51.100.14
+ set transform-set TS
+ match address VPN-BR2
+ip access-list extended VPN-BR3
+ permit gre host 198.51.100.2 host 198.51.100.18
+crypto map CMAP-B 40 ipsec-isakmp
+ set peer 198.51.100.18
+ set transform-set TS
+ match address VPN-BR3
+ip access-list extended VPN-BR4
+ permit gre host 198.51.100.2 host 198.51.100.22
+crypto map CMAP-B 50 ipsec-isakmp
+ set peer 198.51.100.22
+ set transform-set TS
+ match address VPN-BR4
+ip access-list extended ACL-NAT-HQ
+ deny gre any any
+ deny ip host 10.10.15.10 any
+ deny ip 10.0.0.0 0.255.255.255 10.0.0.0 0.255.255.255
+ deny ip 10.0.0.0 0.255.255.255 172.16.0.0 0.15.255.255
+ deny ip 10.0.0.0 0.255.255.255 192.168.0.0 0.0.255.255
+ deny ip 192.168.40.0 0.0.1.255 10.0.0.0 0.255.255.255
+ permit ip 10.10.0.0 0.0.255.255 any
+ permit ip 10.11.0.0 0.0.255.255 any
+ permit ip 10.100.0.0 0.0.255.255 any
+ permit ip 192.168.40.0 0.0.1.255 any
+ip nat inside source static 10.10.15.10 45.120.88.10
+ip nat inside source list ACL-NAT-HQ interface GigabitEthernet0/0 overload
+interface Loopback0
+ ip address 10.255.0.2 255.255.255.255
+interface GigabitEthernet0/0
+ description to-ISP-B-Gi1/0/1
+ ip address 198.51.100.2 255.255.255.252
+ ip nat outside
+ crypto map CMAP-B
+ service-policy output PM-WAN-QOS
+ no shutdown
+interface GigabitEthernet0/1
+ description to-CORE1-Gi1/0/2
+ ip address 10.254.0.9 255.255.255.252
+ ip nat inside
+ ip ospf cost 50
+ no shutdown
+interface GigabitEthernet0/2
+ description to-CORE2-Gi1/0/2
+ ip address 10.254.0.13 255.255.255.252
+ ip nat inside
+ ip ospf cost 50
+ no shutdown
+interface Tunnel20
+ description DCI2-to-DR
+ ip address 172.16.100.5 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 198.51.100.6
+interface Tunnel201
+ description to-BR1-R2
+ ip address 172.16.2.1 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 198.51.100.10
+interface Tunnel202
+ description to-BR2-R2
+ ip address 172.16.2.5 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 198.51.100.14
+interface Tunnel203
+ description to-BR3-R
+ ip address 172.16.2.9 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 198.51.100.18
+interface Tunnel204
+ description to-BR4-GW
+ ip address 172.16.2.13 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 198.51.100.22
+ip route 198.51.100.6 255.255.255.255 198.51.100.1
+ip route 198.51.100.10 255.255.255.255 198.51.100.1
+ip route 198.51.100.14 255.255.255.255 198.51.100.1
+ip route 198.51.100.18 255.255.255.255 198.51.100.1
+ip route 198.51.100.22 255.255.255.255 198.51.100.1
+ip route 45.120.88.0 255.255.255.240 Null0
+ip route 0.0.0.0 0.0.0.0 198.51.100.1
+router ospf 1
+ router-id 10.255.0.2
+ network 10.255.0.2 0.0.0.0 area 0
+ network 10.254.0.8 0.0.0.7 area 0
+ network 172.16.100.4 0.0.0.3 area 0
+ network 172.16.2.0 0.0.0.3 area 11
+ network 172.16.2.4 0.0.0.3 area 12
+ network 172.16.2.8 0.0.0.3 area 13
+ network 172.16.2.12 0.0.0.3 area 14
+ area 11 range 10.100.0.0 255.255.252.0
+ area 12 range 10.100.4.0 255.255.252.0
+ area 13 range 10.100.8.0 255.255.252.0
+ area 14 range 10.100.12.0 255.255.252.0
+ default-information originate
+ passive-interface Loopback0
+ passive-interface GigabitEthernet0/0
+router bgp 65001
+ bgp router-id 10.255.0.2
+ neighbor 198.51.100.1 remote-as 200
+ network 45.120.88.0 mask 255.255.255.240
+end
+write memory

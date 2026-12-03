@@ -1,0 +1,258 @@
+! =====================================================
+! BR1-R1 (2911) - Chi nhánh BR1 (Primary ISP-A) | Area 11
+! =====================================================
+! --- BƯỚC 0: KÍCH HOẠT GÓI BẢO MẬT (CHỈ LÀM 1 LẦN NẾU CHƯA BẬT) ---
+enable
+configure terminal
+license boot module c2900 technology-package securityk9
+yes
+end
+write memory
+reload
+! --- SAU KHI RELOAD XONG, DÁN KHỐI CẤU HÌNH CHÍNH DƯỚI ĐÂY ---
+enable
+configure terminal
+hostname BR1-R1
+service password-encryption
+enable secret Cisco@2026
+ip domain-name pharma.vn
+crypto key generate rsa
+1024
+ip ssh version 2
+username admin privilege 15 secret Admin@2026
+aaa new-model
+tacacs-server host 10.10.20.11 key Tacacs@2026
+aaa authentication login default group tacacs+ local
+aaa authorization exec default group tacacs+ local
+ntp server 10.10.20.11
+logging 10.10.20.11
+snmp-server community PharmaRO RO
+snmp-server community PharmaRW RW
+ip access-list standard ACL-MGMT-VTY
+ permit 10.10.40.0 0.0.0.255
+ permit 10.10.99.0 0.0.0.255
+ permit 10.100.0.0 0.0.255.255
+ permit 192.168.40.0 0.0.0.255
+ deny any
+line console 0
+ logging synchronous
+ login authentication default
+line vty 0 4
+ access-class ACL-MGMT-VTY in
+ transport input ssh
+ login authentication default
+ exit
+ip access-list extended ACL-QOS-POS-COLD
+ permit ip any host 10.10.20.10
+ permit ip any host 10.10.20.11
+ permit ip any host 10.11.20.10
+ permit ip host 10.10.20.10 any
+ permit ip host 10.10.20.11 any
+ permit ip host 10.11.20.10 any
+class-map match-any CM-VOIP
+ match ip dscp ef
+class-map match-any CM-POS-COLD
+ match access-group name ACL-QOS-POS-COLD
+policy-map PM-WAN-QOS
+ class CM-VOIP
+  priority percent 20
+ class CM-POS-COLD
+  bandwidth percent 35
+ class class-default
+  bandwidth percent 45
+ exit
+ip access-list extended ACL-GUEST-ISOLATE
+ permit udp any host 224.0.0.2 eq 1985
+ permit udp any any eq bootps
+ permit udp any any eq bootpc
+ permit udp any host 8.8.8.8 eq domain
+ permit udp any host 10.10.20.10 eq domain
+ permit udp any host 10.11.20.10 eq domain
+ permit tcp any host 10.10.15.10 eq www
+ permit tcp any host 10.10.15.10 eq 443
+ permit ip any 45.120.88.0 0.0.0.15
+ deny ip any 10.0.0.0 0.255.255.255
+ deny ip any 172.16.0.0 0.15.255.255
+ deny ip any 192.168.0.0 0.0.255.255
+ permit ip any any
+ip access-list extended ACL-POS-ISOLATE
+ permit udp any host 224.0.0.2 eq 1985
+ permit udp any any eq bootps
+ permit udp any any eq bootpc
+ permit udp any host 10.10.20.10 eq domain
+ permit udp any host 10.11.20.10 eq domain
+ permit udp any host 10.10.20.11 eq ntp
+ permit ip any host 10.10.20.10
+ permit ip any host 10.11.20.10
+ permit icmp any host 10.100.0.1 echo
+ deny ip any any
+ip access-list extended ACL-COLD-ISOLATE
+ permit udp any host 224.0.0.2 eq 1985
+ permit udp any any eq bootps
+ permit udp any any eq bootpc
+ permit udp any host 10.10.20.10 eq domain
+ permit udp any host 10.11.20.10 eq domain
+ permit udp any host 10.10.20.11 eq ntp
+ permit ip any host 10.10.20.11
+ permit ip any host 10.11.20.10
+ permit icmp any host 10.100.0.129 echo
+ deny ip any any
+ip access-list extended ACL-NAT-DIA
+ deny gre any any
+ deny ip 10.0.0.0 0.255.255.255 10.0.0.0 0.255.255.255
+ deny ip 10.0.0.0 0.255.255.255 172.16.0.0 0.15.255.255
+ deny ip 10.0.0.0 0.255.255.255 192.168.0.0 0.0.255.255
+ deny ip 192.168.40.0 0.0.1.255 10.0.0.0 0.255.255.255
+ permit ip 10.100.0.0 0.0.255.255 any
+ permit ip 192.168.40.0 0.0.1.255 any
+crypto isakmp policy 10
+ encryption aes 256
+ hash sha
+ authentication pre-share
+ group 5
+crypto isakmp key Pharma@2026 address 203.0.113.2
+crypto ipsec transform-set TS esp-aes 256 esp-sha-hmac
+ip access-list extended VPN-HUB1
+ permit gre host 203.0.113.6 host 203.0.113.2
+crypto map CMAP-A 10 ipsec-isakmp
+ set peer 203.0.113.2
+ set transform-set TS
+ match address VPN-HUB1
+ip nat inside source list ACL-NAT-DIA interface GigabitEthernet0/0 overload
+interface Loopback0
+ ip address 10.255.1.1 255.255.255.255
+interface GigabitEthernet0/0
+ description to-ISP-A
+ ip address 203.0.113.6 255.255.255.252
+ ip nat outside
+ crypto map CMAP-A
+ service-policy output PM-WAN-QOS
+ no shutdown
+interface GigabitEthernet0/1
+ description trunk-to-BR1-SW1-Gi0/1
+ no ip address
+ no shutdown
+interface GigabitEthernet0/1.10
+ description VLAN-10-POS
+ encapsulation dot1Q 10
+ ip address 10.100.0.2 255.255.255.192
+ ip nat inside
+ ip helper-address 10.10.20.10
+ ip helper-address 10.11.20.10
+ ip access-group ACL-POS-ISOLATE in
+ standby 10 ip 10.100.0.1
+ standby 10 priority 105
+ standby 10 preempt
+ standby 10 track GigabitEthernet0/0
+interface GigabitEthernet0/1.30
+ description VLAN-30-IOT
+ encapsulation dot1Q 30
+ ip address 10.100.0.66 255.255.255.192
+ ip nat inside
+ ip helper-address 10.10.20.10
+ ip helper-address 10.11.20.10
+ standby 30 ip 10.100.0.65
+ standby 30 priority 105
+ standby 30 preempt
+ standby 30 track GigabitEthernet0/0
+interface GigabitEthernet0/1.31
+ description VLAN-31-COLD
+ encapsulation dot1Q 31
+ ip address 10.100.0.130 255.255.255.224
+ ip nat inside
+ ip helper-address 10.10.20.10
+ ip helper-address 10.11.20.10
+ ip access-group ACL-COLD-ISOLATE in
+ standby 31 ip 10.100.0.129
+ standby 31 priority 105
+ standby 31 preempt
+ standby 31 track GigabitEthernet0/0
+interface GigabitEthernet0/1.80
+ description VLAN-80-KIOSK
+ encapsulation dot1Q 80
+ ip address 10.100.0.162 255.255.255.224
+ ip nat inside
+ ip helper-address 10.10.20.10
+ ip helper-address 10.11.20.10
+ standby 80 ip 10.100.0.161
+ standby 80 priority 105
+ standby 80 preempt
+ standby 80 track GigabitEthernet0/0
+interface GigabitEthernet0/1.40
+ description VLAN-40-OFFICE
+ encapsulation dot1Q 40
+ ip address 10.100.1.2 255.255.255.192
+ ip nat inside
+ ip helper-address 10.10.20.10
+ ip helper-address 10.11.20.10
+ standby 40 ip 10.100.1.1
+ standby 40 priority 105
+ standby 40 preempt
+ standby 40 track GigabitEthernet0/0
+interface GigabitEthernet0/1.50
+ description VLAN-50-VOIP
+ encapsulation dot1Q 50
+ ip address 10.100.1.66 255.255.255.192
+ ip nat inside
+ ip helper-address 10.10.20.10
+ ip helper-address 10.11.20.10
+ standby 50 ip 10.100.1.65
+ standby 50 priority 105
+ standby 50 preempt
+ standby 50 track GigabitEthernet0/0
+interface GigabitEthernet0/1.60
+ description VLAN-60-GUEST
+ encapsulation dot1Q 60
+ ip address 10.100.1.130 255.255.255.128
+ ip nat inside
+ ip helper-address 10.10.20.10
+ ip helper-address 10.11.20.10
+ ip access-group ACL-GUEST-ISOLATE in
+ standby 60 ip 10.100.1.129
+ standby 60 priority 105
+ standby 60 preempt
+ standby 60 track GigabitEthernet0/0
+interface GigabitEthernet0/1.70
+ description VLAN-70-CAM
+ encapsulation dot1Q 70
+ ip address 10.100.2.2 255.255.255.192
+ ip nat inside
+ ip helper-address 10.10.20.10
+ ip helper-address 10.11.20.10
+ standby 70 ip 10.100.2.1
+ standby 70 priority 105
+ standby 70 preempt
+ standby 70 track GigabitEthernet0/0
+interface GigabitEthernet0/1.99
+ description VLAN-99-MGMT
+ encapsulation dot1Q 99
+ ip address 10.100.3.2 255.255.255.224
+ ip nat inside
+ standby 99 ip 10.100.3.1
+ standby 99 priority 105
+ standby 99 preempt
+ standby 99 track GigabitEthernet0/0
+interface Tunnel1
+ description to-EDGE1-Hub1
+ ip address 172.16.1.2 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 203.0.113.2
+ip route 203.0.113.2 255.255.255.255 203.0.113.5
+ip route 0.0.0.0 0.0.0.0 203.0.113.5
+router ospf 1
+ router-id 10.255.1.1
+ network 10.255.1.1 0.0.0.0 area 11
+ network 172.16.1.0 0.0.0.3 area 11
+ network 10.100.0.0 0.0.3.255 area 11
+ passive-interface Loopback0
+ passive-interface GigabitEthernet0/0
+ passive-interface GigabitEthernet0/1.10
+ passive-interface GigabitEthernet0/1.30
+ passive-interface GigabitEthernet0/1.31
+ passive-interface GigabitEthernet0/1.80
+ passive-interface GigabitEthernet0/1.40
+ passive-interface GigabitEthernet0/1.50
+ passive-interface GigabitEthernet0/1.60
+ passive-interface GigabitEthernet0/1.70
+end
+write memory

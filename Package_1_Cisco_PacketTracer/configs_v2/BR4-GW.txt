@@ -1,0 +1,297 @@
+! =====================================================
+! BR4-GW (2911) - Chi nhánh Kế thừa BR4 (OSPF Area 14 <-> RIPv2) | Dual-WAN
+! =====================================================
+! --- BƯỚC 0: KÍCH HOẠT GÓI BẢO MẬT (CHỈ LÀM 1 LẦN NẾU CHƯA BẬT) ---
+enable
+configure terminal
+license boot module c2900 technology-package securityk9
+yes
+end
+write memory
+reload
+! --- SAU KHI RELOAD XONG, DÁN KHỐI CẤU HÌNH CHÍNH DƯỚI ĐÂY ---
+enable
+configure terminal
+hostname BR4-GW
+service password-encryption
+enable secret Cisco@2026
+ip domain-name pharma.vn
+crypto key generate rsa
+1024
+ip ssh version 2
+username admin privilege 15 secret Admin@2026
+aaa new-model
+tacacs-server host 10.10.20.11 key Tacacs@2026
+aaa authentication login default group tacacs+ local
+aaa authorization exec default group tacacs+ local
+ntp server 10.10.20.11
+logging 10.10.20.11
+snmp-server community PharmaRO RO
+snmp-server community PharmaRW RW
+ip access-list standard ACL-MGMT-VTY
+ permit 10.10.40.0 0.0.0.255
+ permit 10.10.99.0 0.0.0.255
+ permit 10.100.0.0 0.0.255.255
+ permit 192.168.40.0 0.0.0.255
+ deny any
+line console 0
+ logging synchronous
+ login authentication default
+line vty 0 4
+ access-class ACL-MGMT-VTY in
+ transport input ssh
+ login authentication default
+ exit
+ip access-list extended ACL-QOS-POS-COLD
+ permit ip any host 10.10.20.10
+ permit ip any host 10.10.20.11
+ permit ip any host 10.11.20.10
+ permit ip host 10.10.20.10 any
+ permit ip host 10.10.20.11 any
+ permit ip host 10.11.20.10 any
+class-map match-any CM-VOIP
+ match ip dscp ef
+class-map match-any CM-POS-COLD
+ match access-group name ACL-QOS-POS-COLD
+policy-map PM-WAN-QOS
+ class CM-VOIP
+  priority percent 20
+ class CM-POS-COLD
+  bandwidth percent 35
+ class class-default
+  bandwidth percent 45
+ exit
+ip access-list extended ACL-GUEST-ISOLATE
+ permit udp any host 224.0.0.2 eq 1985
+ permit udp any any eq bootps
+ permit udp any any eq bootpc
+ permit udp any host 8.8.8.8 eq domain
+ permit udp any host 10.10.20.10 eq domain
+ permit udp any host 10.11.20.10 eq domain
+ permit tcp any host 10.10.15.10 eq www
+ permit tcp any host 10.10.15.10 eq 443
+ permit ip any 45.120.88.0 0.0.0.15
+ deny ip any 10.0.0.0 0.255.255.255
+ deny ip any 172.16.0.0 0.15.255.255
+ deny ip any 192.168.0.0 0.0.255.255
+ permit ip any any
+ip access-list extended ACL-POS-ISOLATE
+ permit udp any host 224.0.0.2 eq 1985
+ permit udp any any eq bootps
+ permit udp any any eq bootpc
+ permit udp any host 10.10.20.10 eq domain
+ permit udp any host 10.11.20.10 eq domain
+ permit udp any host 10.10.20.11 eq ntp
+ permit ip any host 10.10.20.10
+ permit ip any host 10.11.20.10
+ permit icmp any host 10.100.12.1 echo
+ deny ip any any
+ip access-list extended ACL-COLD-ISOLATE
+ permit udp any host 224.0.0.2 eq 1985
+ permit udp any any eq bootps
+ permit udp any any eq bootpc
+ permit udp any host 10.10.20.10 eq domain
+ permit udp any host 10.11.20.10 eq domain
+ permit udp any host 10.10.20.11 eq ntp
+ permit ip any host 10.10.20.11
+ permit ip any host 10.11.20.10
+ permit icmp any host 10.100.12.129 echo
+ deny ip any any
+ip access-list extended ACL-NAT-DIA
+ deny gre any any
+ deny ip 10.0.0.0 0.255.255.255 10.0.0.0 0.255.255.255
+ deny ip 10.0.0.0 0.255.255.255 172.16.0.0 0.15.255.255
+ deny ip 10.0.0.0 0.255.255.255 192.168.0.0 0.0.255.255
+ deny ip 192.168.40.0 0.0.1.255 10.0.0.0 0.255.255.255
+ permit ip 10.100.0.0 0.0.255.255 any
+ permit ip 192.168.40.0 0.0.1.255 any
+ip dhcp excluded-address 10.100.12.1 10.100.12.10
+ip dhcp pool BR4_POS
+ network 10.100.12.0 255.255.255.192
+ default-router 10.100.12.1
+ dns-server 10.10.20.10
+ip dhcp excluded-address 10.100.12.65 10.100.12.74
+ip dhcp pool BR4_IOT
+ network 10.100.12.64 255.255.255.192
+ default-router 10.100.12.65
+ dns-server 10.10.20.10
+ip dhcp excluded-address 10.100.12.129 10.100.12.138
+ip dhcp pool BR4_COLD
+ network 10.100.12.128 255.255.255.224
+ default-router 10.100.12.129
+ dns-server 10.10.20.10
+ip dhcp excluded-address 10.100.12.161 10.100.12.170
+ip dhcp pool BR4_KIOSK
+ network 10.100.12.160 255.255.255.224
+ default-router 10.100.12.161
+ dns-server 10.10.20.10
+ip dhcp excluded-address 10.100.13.1 10.100.13.10
+ip dhcp pool BR4_OFFICE
+ network 10.100.13.0 255.255.255.192
+ default-router 10.100.13.1
+ dns-server 10.10.20.10
+ip dhcp excluded-address 10.100.13.65 10.100.13.74
+ip dhcp pool BR4_VOIP
+ network 10.100.13.64 255.255.255.192
+ default-router 10.100.13.65
+ dns-server 10.10.20.10
+ option 150 ip 10.10.20.10
+ip dhcp excluded-address 10.100.13.129 10.100.13.138
+ip dhcp pool BR4_GUEST
+ network 10.100.13.128 255.255.255.128
+ default-router 10.100.13.129
+ dns-server 8.8.8.8
+ip dhcp excluded-address 10.100.14.1 10.100.14.10
+ip dhcp pool BR4_CAM
+ network 10.100.14.0 255.255.255.192
+ default-router 10.100.14.1
+ dns-server 10.10.20.10
+crypto isakmp policy 10
+ encryption aes 256
+ hash sha
+ authentication pre-share
+ group 5
+crypto isakmp key Pharma@2026 address 203.0.113.2
+crypto isakmp key Pharma@2026 address 198.51.100.2
+crypto isakmp key Pharma@2026 address 198.51.100.6
+crypto ipsec transform-set TS esp-aes 256 esp-sha-hmac
+ip access-list extended VPN-HUB1
+ permit gre host 203.0.113.18 host 203.0.113.2
+ip access-list extended VPN-HUB2
+ permit gre host 198.51.100.22 host 198.51.100.2
+ip access-list extended VPN-HUB3
+ permit gre host 198.51.100.22 host 198.51.100.6
+crypto map CMAP-A 10 ipsec-isakmp
+ set peer 203.0.113.2
+ set transform-set TS
+ match address VPN-HUB1
+crypto map CMAP-B 10 ipsec-isakmp
+ set peer 198.51.100.2
+ set transform-set TS
+ match address VPN-HUB2
+crypto map CMAP-B 20 ipsec-isakmp
+ set peer 198.51.100.6
+ set transform-set TS
+ match address VPN-HUB3
+ip nat inside source list ACL-NAT-DIA interface GigabitEthernet0/0 overload
+interface Loopback0
+ ip address 10.255.4.1 255.255.255.255
+interface GigabitEthernet0/0
+ description to-ISP-A-Gi1/0/5
+ ip address 203.0.113.18 255.255.255.252
+ ip nat outside
+ crypto map CMAP-A
+ service-policy output PM-WAN-QOS
+ no shutdown
+interface GigabitEthernet0/1
+ description to-ISP-B-Gi1/0/6
+ ip address 198.51.100.22 255.255.255.252
+ crypto map CMAP-B
+ service-policy output PM-WAN-QOS
+ no shutdown
+interface GigabitEthernet0/2
+ description trunk-to-BR4-SW-Gi0/1
+ no ip address
+ no shutdown
+interface GigabitEthernet0/2.10
+ description VLAN-10-POS
+ encapsulation dot1Q 10
+ ip address 10.100.12.1 255.255.255.192
+ ip nat inside
+ ip access-group ACL-POS-ISOLATE in
+interface GigabitEthernet0/2.30
+ description VLAN-30-IOT
+ encapsulation dot1Q 30
+ ip address 10.100.12.65 255.255.255.192
+ ip nat inside
+interface GigabitEthernet0/2.31
+ description VLAN-31-COLD
+ encapsulation dot1Q 31
+ ip address 10.100.12.129 255.255.255.224
+ ip nat inside
+ ip access-group ACL-COLD-ISOLATE in
+interface GigabitEthernet0/2.80
+ description VLAN-80-KIOSK
+ encapsulation dot1Q 80
+ ip address 10.100.12.161 255.255.255.224
+ ip nat inside
+interface GigabitEthernet0/2.40
+ description VLAN-40-OFFICE
+ encapsulation dot1Q 40
+ ip address 10.100.13.1 255.255.255.192
+ ip nat inside
+interface GigabitEthernet0/2.50
+ description VLAN-50-VOIP
+ encapsulation dot1Q 50
+ ip address 10.100.13.65 255.255.255.192
+ ip nat inside
+interface GigabitEthernet0/2.60
+ description VLAN-60-GUEST
+ encapsulation dot1Q 60
+ ip address 10.100.13.129 255.255.255.128
+ ip nat inside
+ ip access-group ACL-GUEST-ISOLATE in
+interface GigabitEthernet0/2.70
+ description VLAN-70-CAM
+ encapsulation dot1Q 70
+ ip address 10.100.14.1 255.255.255.192
+ ip nat inside
+interface GigabitEthernet0/2.99
+ description VLAN-99-MGMT
+ encapsulation dot1Q 99
+ ip address 10.100.15.1 255.255.255.224
+ ip nat inside
+interface GigabitEthernet0/2.49
+ description Transit-VLAN49-to-BR4-LEG-R
+ encapsulation dot1Q 49
+ ip address 192.168.49.1 255.255.255.252
+ ip nat inside
+interface Tunnel1
+ description to-EDGE1-Hub1
+ ip address 172.16.1.14 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 203.0.113.2
+interface Tunnel2
+ description to-EDGE2-Hub2
+ ip address 172.16.2.14 255.255.255.252
+ tunnel source GigabitEthernet0/1
+ tunnel destination 198.51.100.2
+interface Tunnel3
+ description to-DR-R-Hub3
+ ip address 172.16.3.14 255.255.255.252
+ tunnel source GigabitEthernet0/1
+ tunnel destination 198.51.100.6
+ip route 203.0.113.2 255.255.255.255 203.0.113.17
+ip route 198.51.100.2 255.255.255.255 198.51.100.21
+ip route 198.51.100.6 255.255.255.255 198.51.100.21
+ip route 0.0.0.0 0.0.0.0 203.0.113.17
+router ospf 1
+ router-id 10.255.4.1
+ network 10.255.4.1 0.0.0.0 area 14
+ network 172.16.1.12 0.0.0.3 area 14
+ network 172.16.2.12 0.0.0.3 area 14
+ network 172.16.3.12 0.0.0.3 area 14
+ network 10.100.12.0 0.0.3.255 area 14
+ network 192.168.49.0 0.0.0.3 area 14
+ redistribute rip metric 20 subnets
+ passive-interface Loopback0
+ passive-interface GigabitEthernet0/0
+ passive-interface GigabitEthernet0/1
+ passive-interface GigabitEthernet0/2.10
+ passive-interface GigabitEthernet0/2.30
+ passive-interface GigabitEthernet0/2.31
+ passive-interface GigabitEthernet0/2.80
+ passive-interface GigabitEthernet0/2.40
+ passive-interface GigabitEthernet0/2.50
+ passive-interface GigabitEthernet0/2.60
+ passive-interface GigabitEthernet0/2.70
+ passive-interface GigabitEthernet0/2.99
+ passive-interface GigabitEthernet0/2.49
+router rip
+ version 2
+ no auto-summary
+ network 192.168.49.0
+ redistribute ospf 1 metric 2
+ default-information originate
+end
+write memory

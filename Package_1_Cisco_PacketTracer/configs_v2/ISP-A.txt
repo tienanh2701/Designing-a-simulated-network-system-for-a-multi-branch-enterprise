@@ -1,0 +1,59 @@
+! =====================================================
+! ISP-A (3650-24PS) - AS 100 | Nhớ lắp AC-POWER-SUPPLY
+! =====================================================
+enable
+configure terminal
+hostname ISP-A
+ip routing
+interface Loopback0
+ ip address 203.0.113.254 255.255.255.255
+interface GigabitEthernet1/0/1
+ description to-EDGE1-Gi0/0
+ no switchport
+ ip address 203.0.113.1 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/2
+ description to-BR1-R1-Gi0/0
+ no switchport
+ ip address 203.0.113.5 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/3
+ description to-BR2-R1-Gi0/0
+ no switchport
+ ip address 203.0.113.9 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/4
+ description to-BR3-R-Gi0/0
+ no switchport
+ ip address 203.0.113.13 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/5
+ description to-BR4-GW-Gi0/0
+ no switchport
+ ip address 203.0.113.17 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/6
+ description to-DR-R-Gi0/0
+ no switchport
+ ip address 203.0.113.21 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/7
+ description to-ISP-B-Peering
+ no switchport
+ ip address 192.0.2.1 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/8
+ description to-INET-SRV-Public-8.8.8.8
+ no switchport
+ ip address 8.8.8.1 255.255.255.0
+ no shutdown
+ip route 203.0.113.0 255.255.255.0 Null0
+router bgp 100
+ bgp router-id 203.0.113.254
+ network 203.0.113.0 mask 255.255.255.0
+ network 8.8.8.0 mask 255.255.255.0
+ neighbor 192.0.2.2 remote-as 200
+ neighbor 203.0.113.2 remote-as 65001
+ neighbor 203.0.113.22 remote-as 65002
+end
+write memory

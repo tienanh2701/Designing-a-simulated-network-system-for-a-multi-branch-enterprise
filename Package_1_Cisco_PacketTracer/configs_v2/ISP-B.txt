@@ -1,0 +1,53 @@
+! =====================================================
+! ISP-B (3650-24PS) - AS 200 | Nhớ lắp AC-POWER-SUPPLY
+! =====================================================
+enable
+configure terminal
+hostname ISP-B
+ip routing
+interface Loopback0
+ ip address 198.51.100.254 255.255.255.255
+interface GigabitEthernet1/0/1
+ description to-EDGE2-Gi0/0
+ no switchport
+ ip address 198.51.100.1 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/2
+ description to-DR-R-Gi0/1
+ no switchport
+ ip address 198.51.100.5 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/3
+ description to-BR1-R2-Gi0/0
+ no switchport
+ ip address 198.51.100.9 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/4
+ description to-BR2-R2-Gi0/0
+ no switchport
+ ip address 198.51.100.13 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/5
+ description to-BR3-R-Gi0/1
+ no switchport
+ ip address 198.51.100.17 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/6
+ description to-BR4-GW-Gi0/1
+ no switchport
+ ip address 198.51.100.21 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/7
+ description to-ISP-A-Peering
+ no switchport
+ ip address 192.0.2.2 255.255.255.252
+ no shutdown
+ip route 198.51.100.0 255.255.255.0 Null0
+router bgp 200
+ bgp router-id 198.51.100.254
+ network 198.51.100.0 mask 255.255.255.0
+ neighbor 192.0.2.1 remote-as 100
+ neighbor 198.51.100.2 remote-as 65001
+ neighbor 198.51.100.6 remote-as 65002
+end
+write memory

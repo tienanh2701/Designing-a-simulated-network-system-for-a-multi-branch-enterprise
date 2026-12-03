@@ -1,0 +1,199 @@
+! =====================================================
+! DR-R (2911) - Disaster Recovery + Hub 3 (Dual-ISP) | AS 65002
+! =====================================================
+! --- BƯỚC 0: KÍCH HOẠT GÓI BẢO MẬT (CHỈ LÀM 1 LẦN NẾU CHƯA BẬT) ---
+enable
+configure terminal
+license boot module c2900 technology-package securityk9
+yes
+end
+write memory
+reload
+! --- SAU KHI RELOAD XONG, DÁN KHỐI CẤU HÌNH CHÍNH DƯỚI ĐÂY ---
+enable
+configure terminal
+hostname DR-R
+service password-encryption
+enable secret Cisco@2026
+ip domain-name pharma.vn
+crypto key generate rsa
+1024
+ip ssh version 2
+username admin privilege 15 secret Admin@2026
+aaa new-model
+tacacs-server host 10.10.20.11 key Tacacs@2026
+aaa authentication login default group tacacs+ local
+aaa authorization exec default group tacacs+ local
+ntp server 10.10.20.11
+logging 10.10.20.11
+snmp-server community PharmaRO RO
+snmp-server community PharmaRW RW
+ip access-list standard ACL-MGMT-VTY
+ permit 10.10.40.0 0.0.0.255
+ permit 10.10.99.0 0.0.0.255
+ permit 10.100.0.0 0.0.255.255
+ permit 192.168.40.0 0.0.0.255
+ deny any
+line console 0
+ logging synchronous
+ login authentication default
+line vty 0 4
+ access-class ACL-MGMT-VTY in
+ transport input ssh
+ login authentication default
+ exit
+ip access-list extended ACL-QOS-POS-COLD
+ permit ip any host 10.10.20.10
+ permit ip any host 10.10.20.11
+ permit ip any host 10.11.20.10
+ permit ip host 10.10.20.10 any
+ permit ip host 10.10.20.11 any
+ permit ip host 10.11.20.10 any
+class-map match-any CM-VOIP
+ match ip dscp ef
+class-map match-any CM-POS-COLD
+ match access-group name ACL-QOS-POS-COLD
+policy-map PM-WAN-QOS
+ class CM-VOIP
+  priority percent 20
+ class CM-POS-COLD
+  bandwidth percent 35
+ class class-default
+  bandwidth percent 45
+ exit
+crypto isakmp policy 10
+ encryption aes 256
+ hash sha
+ authentication pre-share
+ group 5
+crypto isakmp key Pharma@2026 address 203.0.113.2
+crypto isakmp key Pharma@2026 address 198.51.100.2
+crypto isakmp key Pharma@2026 address 198.51.100.10
+crypto isakmp key Pharma@2026 address 198.51.100.14
+crypto isakmp key Pharma@2026 address 198.51.100.18
+crypto isakmp key Pharma@2026 address 198.51.100.22
+crypto ipsec transform-set TS esp-aes 256 esp-sha-hmac
+ip access-list extended VPN-DCI1
+ permit gre host 203.0.113.22 host 203.0.113.2
+crypto map CMAP-A 10 ipsec-isakmp
+ set peer 203.0.113.2
+ set transform-set TS
+ match address VPN-DCI1
+ip access-list extended VPN-DCI2
+ permit gre host 198.51.100.6 host 198.51.100.2
+crypto map CMAP-B 10 ipsec-isakmp
+ set peer 198.51.100.2
+ set transform-set TS
+ match address VPN-DCI2
+ip access-list extended VPN-BR1-B
+ permit gre host 198.51.100.6 host 198.51.100.10
+crypto map CMAP-B 20 ipsec-isakmp
+ set peer 198.51.100.10
+ set transform-set TS
+ match address VPN-BR1-B
+ip access-list extended VPN-BR2-B
+ permit gre host 198.51.100.6 host 198.51.100.14
+crypto map CMAP-B 30 ipsec-isakmp
+ set peer 198.51.100.14
+ set transform-set TS
+ match address VPN-BR2-B
+ip access-list extended VPN-BR3-B
+ permit gre host 198.51.100.6 host 198.51.100.18
+crypto map CMAP-B 40 ipsec-isakmp
+ set peer 198.51.100.18
+ set transform-set TS
+ match address VPN-BR3-B
+ip access-list extended VPN-BR4-B
+ permit gre host 198.51.100.6 host 198.51.100.22
+crypto map CMAP-B 50 ipsec-isakmp
+ set peer 198.51.100.22
+ set transform-set TS
+ match address VPN-BR4-B
+interface Loopback0
+ ip address 10.255.0.21 255.255.255.255
+interface GigabitEthernet0/0
+ description to-ISP-A-Gi1/0/6
+ ip address 203.0.113.22 255.255.255.252
+ crypto map CMAP-A
+ service-policy output PM-WAN-QOS
+ no shutdown
+interface GigabitEthernet0/1
+ description to-ISP-B-Gi1/0/2
+ ip address 198.51.100.6 255.255.255.252
+ crypto map CMAP-B
+ service-policy output PM-WAN-QOS
+ no shutdown
+interface GigabitEthernet0/2
+ description trunk-to-DR-SW-Gi0/1
+ no ip address
+ no shutdown
+interface GigabitEthernet0/2.20
+ encapsulation dot1Q 20
+ ip address 10.11.20.1 255.255.255.0
+interface GigabitEthernet0/2.99
+ encapsulation dot1Q 99
+ ip address 10.11.99.1 255.255.255.0
+interface Tunnel10
+ description DCI1-to-EDGE1
+ ip address 172.16.100.2 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 203.0.113.2
+interface Tunnel20
+ description DCI2-to-EDGE2
+ ip address 172.16.100.6 255.255.255.252
+ tunnel source GigabitEthernet0/1
+ tunnel destination 198.51.100.2
+interface Tunnel301
+ description to-BR1-R2
+ ip address 172.16.3.1 255.255.255.252
+ tunnel source GigabitEthernet0/1
+ tunnel destination 198.51.100.10
+interface Tunnel302
+ description to-BR2-R2
+ ip address 172.16.3.5 255.255.255.252
+ tunnel source GigabitEthernet0/1
+ tunnel destination 198.51.100.14
+interface Tunnel303
+ description to-BR3-R
+ ip address 172.16.3.9 255.255.255.252
+ tunnel source GigabitEthernet0/1
+ tunnel destination 198.51.100.18
+interface Tunnel304
+ description to-BR4-GW
+ ip address 172.16.3.13 255.255.255.252
+ tunnel source GigabitEthernet0/1
+ tunnel destination 198.51.100.22
+ip route 203.0.113.2 255.255.255.255 203.0.113.21
+ip route 198.51.100.2 255.255.255.255 198.51.100.5
+ip route 198.51.100.10 255.255.255.255 198.51.100.5
+ip route 198.51.100.14 255.255.255.255 198.51.100.5
+ip route 198.51.100.18 255.255.255.255 198.51.100.5
+ip route 198.51.100.22 255.255.255.255 198.51.100.5
+ip route 0.0.0.0 0.0.0.0 203.0.113.21
+ip route 0.0.0.0 0.0.0.0 198.51.100.5 200
+router ospf 1
+ router-id 10.255.0.21
+ network 10.255.0.21 0.0.0.0 area 0
+ network 10.11.20.0 0.0.0.255 area 0
+ network 10.11.99.0 0.0.0.255 area 0
+ network 172.16.100.0 0.0.0.7 area 0
+ network 172.16.3.0 0.0.0.3 area 11
+ network 172.16.3.4 0.0.0.3 area 12
+ network 172.16.3.8 0.0.0.3 area 13
+ network 172.16.3.12 0.0.0.3 area 14
+ area 11 range 10.100.0.0 255.255.252.0
+ area 12 range 10.100.4.0 255.255.252.0
+ area 13 range 10.100.8.0 255.255.252.0
+ area 14 range 10.100.12.0 255.255.252.0
+ default-information originate
+ passive-interface Loopback0
+ passive-interface GigabitEthernet0/0
+ passive-interface GigabitEthernet0/1
+ passive-interface GigabitEthernet0/2.20
+ passive-interface GigabitEthernet0/2.99
+router bgp 65002
+ bgp router-id 10.255.0.21
+ neighbor 203.0.113.21 remote-as 100
+ neighbor 198.51.100.5 remote-as 200
+end
+write memory

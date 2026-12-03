@@ -1,0 +1,204 @@
+! =====================================================
+! CORE2 (3650-24PS) - Core L3 HQ | Nhớ lắp AC-POWER-SUPPLY
+! =====================================================
+enable
+configure terminal
+hostname CORE2
+ip routing
+ipv6 unicast-routing
+spanning-tree mode rapid-pvst
+spanning-tree vlan 30,50,60,70 root primary
+spanning-tree vlan 15,20,40,99 root secondary
+service password-encryption
+enable secret Cisco@2026
+ip domain-name pharma.vn
+crypto key generate rsa
+1024
+ip ssh version 2
+username admin privilege 15 secret Admin@2026
+aaa new-model
+tacacs-server host 10.10.20.11 key Tacacs@2026
+aaa authentication login default group tacacs+ local
+aaa authorization exec default group tacacs+ local
+ntp server 10.10.20.11
+logging 10.10.20.11
+snmp-server community PharmaRO RO
+ip access-list standard ACL-MGMT-VTY
+ permit 10.10.40.0 0.0.0.255
+ permit 10.10.99.0 0.0.0.255
+ permit 10.100.0.0 0.0.255.255
+ permit 192.168.40.0 0.0.0.255
+ deny any
+line console 0
+ logging synchronous
+ login authentication default
+line vty 0 4
+ access-class ACL-MGMT-VTY in
+ transport input ssh
+ login authentication default
+ exit
+vlan 15
+ name DMZ
+vlan 20
+ name SERVER
+vlan 30
+ name IOT
+vlan 40
+ name OFFICE
+vlan 50
+ name VOIP
+vlan 60
+ name GUEST
+vlan 70
+ name CAM
+vlan 99
+ name MGMT
+ip access-list extended ACL-DMZ-ISOLATE
+ permit udp any host 224.0.0.2 eq 1985
+ permit tcp any eq www 10.0.0.0 0.255.255.255 gt 1023
+ permit tcp any eq 443 10.0.0.0 0.255.255.255 gt 1023
+ permit tcp any eq www 192.168.0.0 0.0.255.255 gt 1023
+ permit tcp any eq 443 192.168.0.0 0.0.255.255 gt 1023
+ permit icmp any 10.0.0.0 0.255.255.255 echo-reply
+ permit icmp any 192.168.0.0 0.0.255.255 echo-reply
+ permit udp any host 10.10.20.11 eq syslog
+ permit udp any host 10.10.20.11 eq ntp
+ deny ip any 10.0.0.0 0.255.255.255
+ deny ip any 172.16.0.0 0.15.255.255
+ deny ip any 192.168.0.0 0.0.255.255
+ permit ip any any
+ip access-list extended ACL-GUEST-ISOLATE
+ permit udp any host 224.0.0.2 eq 1985
+ permit udp any any eq bootps
+ permit udp any any eq bootpc
+ permit udp any host 8.8.8.8 eq domain
+ permit udp any host 10.10.20.10 eq domain
+ permit tcp any host 10.10.15.10 eq www
+ permit tcp any host 10.10.15.10 eq 443
+ permit ip any 45.120.88.0 0.0.0.15
+ deny ip any 10.0.0.0 0.255.255.255
+ deny ip any 172.16.0.0 0.15.255.255
+ deny ip any 192.168.0.0 0.0.255.255
+ permit ip any any
+interface Loopback0
+ ip address 10.255.0.12 255.255.255.255
+ ipv6 address 2001:DB8:10:255::12/128
+ ipv6 ospf 6 area 0
+interface GigabitEthernet1/0/1
+ description to-EDGE1-Gi0/2
+ no switchport
+ ip address 10.254.0.6 255.255.255.252
+ no shutdown
+interface GigabitEthernet1/0/2
+ description to-EDGE2-Gi0/2
+ no switchport
+ ip address 10.254.0.14 255.255.255.252
+ ip ospf cost 50
+ no shutdown
+interface range GigabitEthernet1/0/23 - 24
+ description to-CORE1-LACP
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ channel-group 1 mode active
+ no shutdown
+interface Port-channel1
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk allowed vlan 15,20,30,40,50,60,70,99
+interface GigabitEthernet1/0/3
+ description to-ACC-SW1
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk allowed vlan 40,50,99
+interface GigabitEthernet1/0/4
+ description to-ACC-SW2
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk allowed vlan 30,60,70,99
+interface GigabitEthernet1/0/5
+ description to-SRV-SW
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk allowed vlan 15,20,99
+interface Vlan15
+ ip address 10.10.15.3 255.255.255.0
+ ip access-group ACL-DMZ-ISOLATE in
+ standby 15 ip 10.10.15.1
+ standby 15 priority 100
+ standby 15 preempt
+ no shutdown
+interface Vlan20
+ ip address 10.10.20.3 255.255.255.0
+ ipv6 address 2001:DB8:10:20::3/64
+ ipv6 ospf 6 area 0
+ standby 20 ip 10.10.20.1
+ standby 20 priority 100
+ standby 20 preempt
+ no shutdown
+interface Vlan30
+ ip address 10.10.30.3 255.255.255.0
+ ip helper-address 10.10.20.10
+ standby 30 ip 10.10.30.1
+ standby 30 priority 115
+ standby 30 preempt
+ standby 30 track GigabitEthernet1/0/1
+ standby 30 track GigabitEthernet1/0/2
+ no shutdown
+interface Vlan40
+ ip address 10.10.40.3 255.255.255.0
+ ip helper-address 10.10.20.10
+ ipv6 address 2001:DB8:10:40::3/64
+ ipv6 ospf 6 area 0
+ standby 40 ip 10.10.40.1
+ standby 40 priority 100
+ standby 40 preempt
+ no shutdown
+interface Vlan50
+ ip address 10.10.50.3 255.255.255.0
+ ip helper-address 10.10.20.10
+ standby 50 ip 10.10.50.1
+ standby 50 priority 115
+ standby 50 preempt
+ standby 50 track GigabitEthernet1/0/1
+ standby 50 track GigabitEthernet1/0/2
+ no shutdown
+interface Vlan60
+ ip address 10.10.60.3 255.255.255.0
+ ip helper-address 10.10.20.10
+ ip access-group ACL-GUEST-ISOLATE in
+ standby 60 ip 10.10.60.1
+ standby 60 priority 115
+ standby 60 preempt
+ standby 60 track GigabitEthernet1/0/1
+ standby 60 track GigabitEthernet1/0/2
+ no shutdown
+interface Vlan70
+ ip address 10.10.70.3 255.255.255.0
+ ip helper-address 10.10.20.10
+ standby 70 ip 10.10.70.1
+ standby 70 priority 115
+ standby 70 preempt
+ standby 70 track GigabitEthernet1/0/1
+ standby 70 track GigabitEthernet1/0/2
+ no shutdown
+interface Vlan99
+ ip address 10.10.99.3 255.255.255.0
+ ipv6 address 2001:DB8:10:99::3/64
+ ipv6 ospf 6 area 0
+ standby 99 ip 10.10.99.1
+ standby 99 priority 100
+ standby 99 preempt
+ no shutdown
+router ospf 1
+ router-id 10.255.0.12
+ network 10.255.0.12 0.0.0.0 area 0
+ network 10.254.0.0 0.0.0.15 area 0
+ network 10.10.0.0 0.0.255.255 area 0
+ passive-interface default
+ no passive-interface GigabitEthernet1/0/1
+ no passive-interface GigabitEthernet1/0/2
+ no passive-interface Vlan99
+ipv6 router ospf 6
+ router-id 10.255.0.12
+end
+write memory

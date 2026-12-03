@@ -1,0 +1,61 @@
+Experiment,Link_Profile,Scenario_Label,TCP_Algo,Queue_Disc,MTU_Bytes,MSS_Bytes,Error_Model,Loss_Rate_Pct,Goodput_Mbps,Link_Util_Pct,Avg_RTT_ms,P99_RTT_ms,Lost_Pct,Sync_Time_10MB_s,Avg_Cwnd_KB,Jain_Fairness_Index,Notes
+LossSweep,ISP-B_10M_64ms,RateLoss_0.0%,TcpNewReno,FqCoDel,1400,1360,None,0.000,9.315,93.15,100.03,141.00,0.03,9.01,119.44,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_0.0%,TcpCubic,FqCoDel,1400,1360,None,0.000,9.370,93.70,112.88,262.00,0.15,8.95,198.18,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_0.0%,TcpBbr,FqCoDel,1400,1360,None,0.000,9.182,91.82,114.69,198.00,0.05,9.14,11421.14,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_0.1%,TcpNewReno,FqCoDel,1400,1360,RateErrorModel,0.100,3.829,38.29,70.44,197.00,0.23,21.91,49.07,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_0.1%,TcpCubic,FqCoDel,1400,1360,RateErrorModel,0.100,4.556,45.56,66.70,68.00,0.17,18.41,40.84,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_0.1%,TcpBbr,FqCoDel,1400,1360,RateErrorModel,0.100,9.206,92.06,92.11,198.00,0.35,9.11,2029.87,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_0.5%,TcpNewReno,FqCoDel,1400,1360,RateErrorModel,0.500,1.073,10.73,66.71,68.00,0.80,78.18,14.32,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_0.5%,TcpCubic,FqCoDel,1400,1360,RateErrorModel,0.500,1.902,19.02,67.03,79.00,0.81,44.10,33.28,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_0.5%,TcpBbr,FqCoDel,1400,1360,RateErrorModel,0.500,9.125,91.25,84.72,194.00,0.95,9.19,1438.07,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_1.0%,TcpNewReno,FqCoDel,1400,1360,RateErrorModel,1.000,0.772,7.72,67.24,86.00,1.38,108.71,16.27,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_1.0%,TcpCubic,FqCoDel,1400,1360,RateErrorModel,1.000,1.264,12.64,66.76,72.00,2.00,66.35,19.59,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_1.0%,TcpBbr,FqCoDel,1400,1360,RateErrorModel,1.000,8.918,89.18,126.45,302.00,3.33,9.41,2503.66,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_3.0%,TcpNewReno,FqCoDel,1400,1360,RateErrorModel,3.000,0.361,3.61,66.70,67.00,4.33,232.56,6.86,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_3.0%,TcpCubic,FqCoDel,1400,1360,RateErrorModel,3.000,0.528,5.28,66.69,67.00,5.96,158.76,6.76,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_3.0%,TcpBbr,FqCoDel,1400,1360,RateErrorModel,3.000,8.626,86.26,113.58,289.00,5.95,9.72,1236.51,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_5.0%,TcpNewReno,FqCoDel,1400,1360,RateErrorModel,5.000,0.175,1.75,66.73,69.00,9.06,479.58,4.40,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_5.0%,TcpCubic,FqCoDel,1400,1360,RateErrorModel,5.000,0.302,3.02,66.71,67.00,8.23,277.91,4.67,1.0000,MTU_Safe_NoFrag
+LossSweep,ISP-B_10M_64ms,RateLoss_5.0%,TcpBbr,FqCoDel,1400,1360,RateErrorModel,5.000,8.133,81.33,94.08,267.00,8.83,10.31,904.18,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_0.0%,TcpNewReno,FqCoDel,1400,1360,None,0.000,18.759,93.80,56.86,74.00,0.01,4.47,133.49,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_0.0%,TcpCubic,FqCoDel,1400,1360,None,0.000,18.824,94.12,65.94,74.00,0.02,4.46,148.68,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_0.0%,TcpBbr,FqCoDel,1400,1360,None,0.000,18.493,92.46,70.49,100.00,0.10,4.54,125.72,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_0.1%,TcpNewReno,FqCoDel,1400,1360,RateErrorModel,0.100,5.321,26.61,41.08,126.00,0.19,15.76,42.09,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_0.1%,TcpCubic,FqCoDel,1400,1360,RateErrorModel,0.100,6.666,33.33,38.59,39.00,0.20,12.59,33.91,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_0.1%,TcpBbr,FqCoDel,1400,1360,RateErrorModel,0.100,18.462,92.31,51.63,100.00,0.18,4.54,141.33,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_0.5%,TcpNewReno,FqCoDel,1400,1360,RateErrorModel,0.500,1.814,9.07,38.59,39.00,0.82,46.25,13.70,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_0.5%,TcpCubic,FqCoDel,1400,1360,RateErrorModel,0.500,3.030,15.15,38.59,39.00,0.97,27.68,17.38,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_0.5%,TcpBbr,FqCoDel,1400,1360,RateErrorModel,0.500,18.301,91.51,54.03,101.00,1.06,4.58,485.33,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_1.0%,TcpNewReno,FqCoDel,1400,1360,RateErrorModel,1.000,1.012,5.06,38.59,39.00,1.86,82.93,8.96,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_1.0%,TcpCubic,FqCoDel,1400,1360,RateErrorModel,1.000,2.027,10.14,38.59,39.00,1.81,41.38,12.03,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_1.0%,TcpBbr,FqCoDel,1400,1360,RateErrorModel,1.000,18.165,90.82,62.03,101.00,1.92,4.62,503.73,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_3.0%,TcpNewReno,FqCoDel,1400,1360,RateErrorModel,3.000,0.488,2.44,38.60,39.00,4.73,171.73,5.44,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_3.0%,TcpCubic,FqCoDel,1400,1360,RateErrorModel,3.000,1.010,5.05,38.59,39.00,4.89,83.06,6.42,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_3.0%,TcpBbr,FqCoDel,1400,1360,RateErrorModel,3.000,17.494,87.47,53.26,89.00,5.17,4.80,617.86,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_5.0%,TcpNewReno,FqCoDel,1400,1360,RateErrorModel,5.000,0.256,1.28,38.61,40.00,9.71,327.20,4.93,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_5.0%,TcpCubic,FqCoDel,1400,1360,RateErrorModel,5.000,0.641,3.20,38.60,39.00,7.61,130.91,6.03,1.0000,MTU_Safe_NoFrag
+LossSweep,DCI1_20M_38ms,RateLoss_5.0%,TcpBbr,FqCoDel,1400,1360,RateErrorModel,5.000,16.394,81.97,48.22,142.00,8.31,5.12,519.97,1.0000,MTU_Safe_NoFrag
+BurstLoss,ISP-B_10M_64ms,BurstLoss_1.0%_b2-6,TcpNewReno,FqCoDel,1400,1360,BurstErrorModel(2-6),1.000,1.633,16.33,66.67,67.00,0.84,51.36,19.33,1.0000,MTU_Safe_NoFrag
+BurstLoss,ISP-B_10M_64ms,BurstLoss_1.0%_b2-6,TcpCubic,FqCoDel,1400,1360,BurstErrorModel(2-6),1.000,2.366,23.66,66.67,67.00,0.96,35.46,22.30,1.0000,MTU_Safe_NoFrag
+BurstLoss,ISP-B_10M_64ms,BurstLoss_1.0%_b2-6,TcpBbr,FqCoDel,1400,1360,BurstErrorModel(2-6),1.000,9.107,91.07,95.32,463.00,1.34,9.21,1070.15,1.0000,MTU_Safe_NoFrag
+BurstLoss,ISP-B_10M_64ms,BurstLoss_3.0%_b2-6,TcpNewReno,FqCoDel,1400,1360,BurstErrorModel(2-6),3.000,0.877,8.77,72.68,163.00,2.80,95.64,32.73,1.0000,MTU_Safe_NoFrag
+BurstLoss,ISP-B_10M_64ms,BurstLoss_3.0%_b2-6,TcpCubic,FqCoDel,1400,1360,BurstErrorModel(2-6),3.000,1.107,11.07,66.67,67.00,3.37,75.78,12.96,1.0000,MTU_Safe_NoFrag
+BurstLoss,ISP-B_10M_64ms,BurstLoss_3.0%_b2-6,TcpBbr,FqCoDel,1400,1360,BurstErrorModel(2-6),3.000,8.892,88.92,89.74,199.00,3.64,9.43,1412.46,1.0000,MTU_Safe_NoFrag
+MssComparison,ISP-B_10M_64ms,MSS1360_Loss0.0%,TcpCubic,FqCoDel,1400,1360,None,0.000,9.370,93.70,112.88,262.00,0.15,8.95,198.18,1.0000,MTU_Safe_NoFrag
+MssComparison,ISP-B_10M_64ms,MSS1360_Loss0.0%,TcpBbr,FqCoDel,1400,1360,None,0.000,9.182,91.82,114.69,198.00,0.05,9.14,11421.14,1.0000,MTU_Safe_NoFrag
+MssComparison,ISP-B_10M_64ms,MSS1360_Loss1.0%,TcpCubic,FqCoDel,1400,1360,RateErrorModel,1.000,1.108,11.08,66.68,67.00,2.04,75.74,14.58,1.0000,MTU_Safe_NoFrag
+MssComparison,ISP-B_10M_64ms,MSS1360_Loss1.0%,TcpBbr,FqCoDel,1400,1360,RateErrorModel,1.000,8.967,89.67,111.02,198.00,2.82,9.36,783.49,1.0000,MTU_Safe_NoFrag
+MssComparison,ISP-B_10M_64ms,MSS1360_Loss3.0%,TcpCubic,FqCoDel,1400,1360,RateErrorModel,3.000,0.504,5.04,66.69,67.00,5.04,166.50,6.22,1.0000,MTU_Safe_NoFrag
+MssComparison,ISP-B_10M_64ms,MSS1360_Loss3.0%,TcpBbr,FqCoDel,1400,1360,RateErrorModel,3.000,8.669,86.69,116.70,279.00,6.14,9.68,978.94,1.0000,MTU_Safe_NoFrag
+MssComparison,ISP-B_10M_64ms,MSS1460_Loss0.0%,TcpCubic,FqCoDel,1400,1460,None,0.000,9.275,92.75,141.17,206.00,0.11,9.04,188.14,1.0000,IP_Fragmentation_Active
+MssComparison,ISP-B_10M_64ms,MSS1460_Loss0.0%,TcpBbr,FqCoDel,1400,1460,None,0.000,9.127,91.27,130.51,202.00,0.19,9.19,8253.42,1.0000,IP_Fragmentation_Active
+MssComparison,ISP-B_10M_64ms,MSS1460_Loss1.0%,TcpCubic,FqCoDel,1400,1460,RateErrorModel,1.000,0.918,9.18,66.78,67.00,2.65,91.36,9.61,1.0000,IP_Fragmentation_Active
+MssComparison,ISP-B_10M_64ms,MSS1460_Loss1.0%,TcpBbr,FqCoDel,1400,1460,RateErrorModel,1.000,8.785,87.85,119.41,217.00,2.85,9.55,1714.85,1.0000,IP_Fragmentation_Active
+MssComparison,ISP-B_10M_64ms,MSS1460_Loss3.0%,TcpCubic,FqCoDel,1400,1460,RateErrorModel,3.000,0.380,3.80,66.80,67.00,8.15,220.90,6.31,1.0000,IP_Fragmentation_Active
+MssComparison,ISP-B_10M_64ms,MSS1460_Loss3.0%,TcpBbr,FqCoDel,1400,1460,RateErrorModel,3.000,8.125,81.25,92.50,323.00,8.06,10.32,961.36,1.0000,IP_Fragmentation_Active
+Fairness,ISP-B_10M_64ms,Fairness_1BBR_1CUBIC_DropTail60,BBR+1CUBIC,DropTail60,1400,1360,None,0.000,9.375,93.75,142.21,159.00,1.73,8.95,112.89,0.9421,BBR=5.85Mbps; CUBIC_each=3.53Mbps
+Fairness,ISP-B_10M_64ms,Fairness_1BBR_3CUBIC_DropTail60,BBR+3CUBIC,DropTail60,1400,1360,None,0.000,9.384,93.84,141.25,160.00,2.13,8.94,76.85,0.7428,BBR=4.73Mbps; CUBIC_each=1.66Mbps
+Fairness,ISP-B_10M_64ms,Fairness_1BBR_1CUBIC_Fifo200,BBR+1CUBIC,Fifo200,1400,1360,None,0.000,9.399,93.99,185.35,240.00,1.67,8.93,2211.85,0.9999,BBR=4.64Mbps; CUBIC_each=4.75Mbps
+Fairness,ISP-B_10M_64ms,Fairness_1BBR_3CUBIC_Fifo200,BBR+3CUBIC,Fifo200,1400,1360,None,0.000,9.419,94.19,209.31,240.00,2.05,8.91,145.80,0.8728,BBR=3.73Mbps; CUBIC_each=2.48Mbps
+Fairness,ISP-B_10M_64ms,Fairness_1BBR_1CUBIC_FqCoDel,BBR+1CUBIC,FqCoDel,1400,1360,None,0.000,9.368,93.68,138.00,291.00,1.65,8.95,2403.58,0.9955,BBR=5.00Mbps; CUBIC_each=4.37Mbps
+Fairness,ISP-B_10M_64ms,Fairness_1BBR_3CUBIC_FqCoDel,BBR+3CUBIC,FqCoDel,1400,1360,None,0.000,9.398,93.98,144.33,369.00,3.93,8.93,68.73,0.9974,BBR=2.56Mbps; CUBIC_each=2.26Mbps

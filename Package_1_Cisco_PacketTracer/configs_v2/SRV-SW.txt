@@ -1,0 +1,75 @@
+! =====================================================
+! SRV-SW (2960-24TT) - HQ Access/Server Switch
+! =====================================================
+enable
+configure terminal
+hostname SRV-SW
+spanning-tree mode rapid-pvst
+service password-encryption
+enable secret Cisco@2026
+ip domain-name pharma.vn
+crypto key generate rsa
+1024
+ip ssh version 2
+username admin privilege 15 secret Admin@2026
+ntp server 10.10.20.11
+logging 10.10.20.11
+snmp-server community PharmaRO RO
+ip access-list standard ACL-MGMT-VTY
+ permit 10.10.40.0 0.0.0.255
+ permit 10.10.99.0 0.0.0.255
+ permit 10.100.0.0 0.0.255.255
+ permit 192.168.40.0 0.0.0.255
+ deny any
+line console 0
+ logging synchronous
+ login local
+line vty 0 4
+ access-class ACL-MGMT-VTY in
+ transport input ssh
+ login local
+ exit
+vlan 15
+ name DMZ
+vlan 20
+ name SERVER
+vlan 99
+ name MGMT
+ip dhcp snooping
+ip dhcp snooping vlan 20
+no ip dhcp snooping information option
+interface range GigabitEthernet0/1 - 2
+ description uplinks-CORE1-Gi1/0/5-and-CORE2-Gi1/0/5
+ switchport mode trunk
+ switchport trunk allowed vlan 15,20,99
+ ip dhcp snooping trust
+ no shutdown
+interface range FastEthernet0/1 - 8
+ description Internal-Servers (VLAN 20)
+ switchport mode access
+ switchport access vlan 20
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface FastEthernet0/1
+ description HQ-SRV1-Central-DHCP-Trusted
+ ip dhcp snooping trust
+interface range FastEthernet0/9 - 14
+ description DMZ-Web-Servers (VLAN 15)
+ switchport mode access
+ switchport access vlan 15
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface Vlan99
+ ip address 10.10.99.13 255.255.255.0
+ no shutdown
+ip default-gateway 10.10.99.1
+end
+write memory

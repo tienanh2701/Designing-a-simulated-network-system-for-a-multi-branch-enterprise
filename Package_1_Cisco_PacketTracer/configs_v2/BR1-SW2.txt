@@ -1,0 +1,146 @@
+! =====================================================
+! BR1-SW2 (2960-24TT) - Switch Access Chi nhánh BR1
+! =====================================================
+enable
+configure terminal
+hostname BR1-SW2
+spanning-tree mode rapid-pvst
+service password-encryption
+enable secret Cisco@2026
+ip domain-name pharma.vn
+crypto key generate rsa
+1024
+ip ssh version 2
+username admin privilege 15 secret Admin@2026
+ntp server 10.10.20.11
+logging 10.10.20.11
+snmp-server community PharmaRO RO
+ip access-list standard ACL-MGMT-VTY
+ permit 10.10.40.0 0.0.0.255
+ permit 10.10.99.0 0.0.0.255
+ permit 10.100.0.0 0.0.255.255
+ permit 192.168.40.0 0.0.0.255
+ deny any
+line console 0
+ logging synchronous
+ login local
+line vty 0 4
+ access-class ACL-MGMT-VTY in
+ transport input ssh
+ login local
+ exit
+vlan 10
+ name POS
+vlan 30
+ name IOT
+vlan 31
+ name COLD
+vlan 80
+ name KIOSK
+vlan 40
+ name OFFICE
+vlan 50
+ name VOIP
+vlan 60
+ name GUEST
+vlan 70
+ name CAM
+vlan 99
+ name MGMT
+ip dhcp snooping
+ip dhcp snooping vlan 10,30,31,40,50,60,70,80
+no ip dhcp snooping information option
+ip arp inspection vlan 10,30,31,40,50,60,70,80
+interface GigabitEthernet0/1
+ description uplink-BR1-R2-Gi0/1
+ switchport mode trunk
+ switchport trunk allowed vlan 10,30,31,40,50,60,70,80,99
+ ip dhcp snooping trust
+ ip arp inspection trust
+ no shutdown
+interface range FastEthernet0/23 - 24
+ description LACP-Po1-to-BR1-SW1
+ switchport mode trunk
+ switchport trunk allowed vlan 10,30,31,40,50,60,70,80,99
+ ip dhcp snooping trust
+ ip arp inspection trust
+ channel-group 1 mode active
+ no shutdown
+interface Port-channel1
+ switchport mode trunk
+ switchport trunk allowed vlan 10,30,31,40,50,60,70,80,99
+ ip dhcp snooping trust
+ ip arp inspection trust
+interface range FastEthernet0/1 - 4
+ description POS-Backup (VLAN 10)
+ switchport mode access
+ switchport access vlan 10
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface range FastEthernet0/5 - 8
+ description Office (VLAN 40)
+ switchport mode access
+ switchport access vlan 40
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface range FastEthernet0/9 - 12
+ description AP-Guest-WiFi (VLAN 60)
+ switchport mode access
+ switchport access vlan 60
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface range FastEthernet0/13 - 16
+ description CAM (VLAN 70)
+ switchport mode access
+ switchport access vlan 70
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface range FastEthernet0/17 - 18
+ description IOT (VLAN 30)
+ switchport mode access
+ switchport access vlan 30
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface range FastEthernet0/19 - 20
+ description COLD (VLAN 31)
+ switchport mode access
+ switchport access vlan 31
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface range FastEthernet0/21 - 22
+ description KIOSK (VLAN 80)
+ switchport mode access
+ switchport access vlan 80
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security violation restrict
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ no shutdown
+interface Vlan99
+ ip address 10.100.3.5 255.255.255.224
+ no shutdown
+ip default-gateway 10.100.3.1
+end
+write memory

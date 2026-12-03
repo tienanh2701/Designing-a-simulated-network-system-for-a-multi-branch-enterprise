@@ -1,0 +1,42 @@
+note 1127
+
+file ns3 tình huống 1 xảy ra lỗi trong phần chạy fqcodel, còn lại chạy bình thường (kết quả ra 1127 đã comment để không chạy fqcodel)
+
+lỗi cụ thể nghi ngờ do trong class fqcodelqueuedisc do khởi tạo lỗi nên thành phần m_quantum (số bit/gói) là null
+
+❯ ./ns3 run "scratch/ns3_simulation/pharma_opt_scenario1_aqm_qos --scheme=All --outDir=scratch/ns3_simulation/results" | tee scratch/ns3_simulation/results/log_opt1.txt
+[0/2] Re-checking globbed directories...
+[1/3] Building CXX object scratch/ns3_simulation/CMakeFiles/scratch_ns3_simulation_pharma_opt_scenario1_aqm_qos.dir/pharma_opt_scenario1_aqm_qos.cc.o
+[2/3] Linking CXX executable /home/npqh/ns-3-dev/build/scratch/ns3_simulation/ns3.49-pharma_opt_scenario1_aqm_qos-debug
+NS_ASSERT failed, cond="ok", msg="The queue disc configuration is not correct", +0.000000000s 6 file=/home/npqh/ns-3-dev/src/traffic-control/model/queue-disc.cc, line=388
+NS_FATAL, terminating
+   0#  ns3::FatalImpl::PrintStackTrace() at /home/npqh/ns-3-dev/src/core/model/fatal-impl.cc:90 [0x7f74de36b06e]
+   1#  ns3::QueueDisc::DoInitialize() at /home/npqh/ns-3-dev/src/traffic-control/model/queue-disc.cc:388 [0x7f74dedcac66]
+   2#  ns3::Object::Initialize() at /home/npqh/ns-3-dev/src/core/model/object.cc:218 [0x7f74de2c7396]
+   3#  ns3::QueueDisc::DoInitialize() at /home/npqh/ns-3-dev/src/traffic-control/model/queue-disc.cc:394 [0x7f74dedcacd9]
+   4#  ns3::Object::Initialize() at /home/npqh/ns-3-dev/src/core/model/object.cc:218 [0x7f74de2c7396]
+   5#  ns3::QueueDisc::DoInitialize() at /home/npqh/ns-3-dev/src/traffic-control/model/queue-disc.cc:394 [0x7f74dedcacd9]
+   6#  ns3::Object::Initialize() at /home/npqh/ns-3-dev/src/core/model/object.cc:218 [0x7f74de2c7396]
+   7#  ns3::TrafficControlLayer::DoInitialize() at /home/npqh/ns-3-dev/src/traffic-control/model/traffic-control-layer.cc:84 [0x7f74dee138f8]
+   8#  ns3::Object::Initialize() at /home/npqh/ns-3-dev/src/core/model/object.cc:218 [0x7f74de2c7396]
+   9#  void std::__invoke_impl<void, void (ns3::Object::*&)(), ns3::Ptr<ns3::Node>&>(std::__invoke_memfun_deref, void (ns3::Object::*&)(), ns3::Ptr<ns3::Node>&) at /usr/include/c++/16/bits/invoke.h:76 [0x7f74de89a24d]
+  10#  std::__invoke_result<void (ns3::Object::*&)(), ns3::Ptr<ns3::Node>&>::type std::__invoke<void (ns3::Object::*&)(), ns3::Ptr<ns3::Node>&>(void (ns3::Object::*&)(), ns3::Ptr<ns3::Node>&) at /usr/include/c++/16/bits/invoke.h:98 [0x7f74de89a1ca]
+  11#  void std::_Bind<void (ns3::Object::*(ns3::Ptr<ns3::Node>))()>::__call<void, , 0ul>(std::tuple<>&&, std::_Index_tuple<0ul>) at /usr/include/c++/16/functional:541 [0x7f74de89a148]
+  12#  void std::_Bind<void (ns3::Object::*(ns3::Ptr<ns3::Node>))()>::operator()<, std::_Bind<void (ns3::Object::*(ns3::Ptr<ns3::Node>))()>&, std::_Bind<void (ns3::Object::*(ns3::Ptr<ns3::Node>))()>, 0, void>(this std::_Bind<void (ns3::Object::*(ns3::Ptr<ns3::Node>))()>&) at /usr/include/c++/16/functional:645 [0x7f74de899f8e]
+  13#  void std::__invoke_impl<void, std::_Bind<void (ns3::Object::*(ns3::Ptr<ns3::Node>))()>&>(std::__invoke_other, std::_Bind<void (ns3::Object::*(ns3::Ptr<ns3::Node>))()>&) at /usr/include/c++/16/bits/invoke.h:63 [0x7f74de899ebf]
+  14#  std::enable_if<is_invocable_r_v<void, std::_Bind<void (ns3::Object::*(ns3::Ptr<ns3::Node>))()>&>, void>::type std::__invoke_r<void, std::_Bind<void (ns3::Object::*(ns3::Ptr<ns3::Node>))()>&>(std::_Bind<void (ns3::Object::*(ns3::Ptr<ns3::Node>))()>&) at /usr/include/c++/16/bits/invoke.h:113 [0x7f74de899ced]
+  15#  std::_Function_handler<void (), std::_Bind<void (ns3::Object::*(ns3::Ptr<ns3::Node>))()> >::_M_invoke(std::_Any_data const&) at /usr/include/c++/16/bits/std_function.h:295 [0x7f74de899a84]
+  16#  std::function<void ()>::operator()() const at /usr/include/c++/16/bits/std_function.h:581 [0x7f74e0a86d67]
+  17#  ns3::MakeEvent<void (ns3::Object::*)(), ns3::Ptr<ns3::Node>>(void (ns3::Object::*)(), ns3::Ptr<ns3::Node>)::EventMemberImpl::Notify() at /home/npqh/ns-3-dev/src/core/model/make-event.h:153 [0x7f74de899503]
+  18#  ns3::EventImpl::Invoke() at /home/npqh/ns-3-dev/src/core/model/event-impl.cc:41 [0x7f74de277e99]
+  19#  ns3::DefaultSimulatorImpl::ProcessOneEvent() at /home/npqh/ns-3-dev/src/core/model/default-simulator-impl.cc:131 [0x7f74de27e6b7]
+  20#  ns3::DefaultSimulatorImpl::Run() at /home/npqh/ns-3-dev/src/core/model/default-simulator-impl.cc:184 [0x7f74de27ebd5]
+  21#  ns3::Simulator::Run() at /home/npqh/ns-3-dev/src/core/model/simulator.cc:165 [0x7f74de278f78]
+  22#  RunSingleExperiment at /home/npqh/ns-3-dev/scratch/ns3_simulation/pharma_opt_scenario1_aqm_qos.cc:780 [0x55b6a3d40862]
+  23#  main at /home/npqh/ns-3-dev/scratch/ns3_simulation/pharma_opt_scenario1_aqm_qos.cc:936 [0x55b6a3d4499f]
+  24#  <unknown> [0x7f74dd827d0d]
+  25#  __libc_start_main [0x7f74dd827e4a]
+  26#  _start [0x55b6a3d37ab4]
+
+terminate called without an active exception
+Command 'build/scratch/ns3_simulation/ns3.49-pharma_opt_scenario1_aqm_qos-debug --scheme=All --outDir=scratch/ns3_simulation/results' died with <Signals.SIGABRT: 6>.
