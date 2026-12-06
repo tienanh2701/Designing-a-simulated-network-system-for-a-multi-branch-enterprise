@@ -21,7 +21,7 @@ Song song với 5 hạng mục trên, cấu hình CLI được điều chỉnh �
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-PATCH_Ket_qua_va_5_hotfix.png}
+    \includegraphics[width=0.92\textwidth]{../cisco/screenshots/IMG-PT-PATCH_Ket_qua_va_5_hotfix.png}
     \caption{Kết quả áp dụng và xác nhận 5 điểm hiệu chỉnh vận hành trên mô hình Cisco Packet Tracer.}
     \label{fig:pt_patch}
 \end{figure}
@@ -31,7 +31,7 @@ Trước khi kích hoạt chuỗi 12 kịch bản kiểm thử sự cố, hệ t
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-PRE_BGP_OSPF_AAA_San_sang.png}
+    \includegraphics[width=0.92\textwidth]{../cisco/screenshots/IMG-PT-PRE_BGP_OSPF_AAA_San_sang.png}
     \caption{Trạng thái tiền kiểm sẵn sàng của các tiến trình eBGP, OSPF đa vùng và dịch vụ AAA tại HQ.}
     \label{fig:pt_preflight}
 \end{figure}
@@ -89,7 +89,7 @@ Khi quản trị viên thực hiện lệnh \texttt{shutdown} trên cổng \text
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T01_BR3_Failover_EDGE2.png}
+    \includegraphics[width=0.92\textwidth]{../cisco/screenshots/IMG-PT-T01_BR3_Failover_EDGE2.png}
     \caption{Minh chứng kịch bản \texttt{T1}: \texttt{BR3-R} chuyển hướng lưu lượng sang Hub 2 \texttt{EDGE2} qua \texttt{Tunnel2}.}
     \label{fig:pt_t01}
 \end{figure}
@@ -99,7 +99,7 @@ Khi quản trị viên thực hiện lệnh \texttt{shutdown} trên cổng \text
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T02_EDGE1_Down_Web_DMZ.png}
+    \includegraphics[width=0.92\textwidth]{../cisco/screenshots/IMG-PT-T02_EDGE1_Down_Web_DMZ.png}
     \caption{Minh chứng kịch bản \texttt{T2}: \texttt{EDGE2} tiếp quản Dual-Hub và dịch vụ Public DMZ khi \texttt{EDGE1} mất nguồn.}
     \label{fig:pt_t02}
 \end{figure}
@@ -109,7 +109,7 @@ Khi tắt nguồn \texttt{CORE1}, toàn bộ 8 nhóm HSRP tương ứng với 8 
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T03_CORE1_Down_HSRP_8VLAN.png}
+    \includegraphics[width=0.92\textwidth]{../cisco/screenshots/IMG-PT-T03_CORE1_Down_HSRP_8VLAN.png}
     \caption{Minh chứng kịch bản \texttt{T3}: \texttt{CORE2} tiếp quản toàn bộ 8 nhóm HSRP khi \texttt{CORE1} gặp sự cố.}
     \label{fig:pt_t03}
 \end{figure}
@@ -135,7 +135,7 @@ Khi giả lập đứt cáp WAN trên \texttt{BR1-R1} (\texttt{shutdown Gi0/0}),
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T04_BR1_HSRP_Track_95.png}
+    \includegraphics[width=0.92\textwidth]{../cisco/screenshots/IMG-PT-T04_BR1_HSRP_Track_95.png}
     \caption{Minh chứng kịch bản \texttt{T4}: HSRP Interface Tracking hạ độ ưu tiên \texttt{BR1-R1} xuống 95 và chuyển quyền \texttt{Active} 9/9 VLAN sang \texttt{BR1-R2}.}
     \label{fig:pt_t04}
 \end{figure}
@@ -145,7 +145,7 @@ Chi nhánh \texttt{BR1} sử dụng cặp bộ chuyển mạch truy cập \textt
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T05_BR1_SW1_Down_LACP.png}
+    \includegraphics[width=0.92\textwidth]{../cisco/screenshots/IMG-PT-T05_BR1_SW1_Down_LACP.png}
     \caption{Minh chứng kịch bản \texttt{T5}: Duy trì lưu lượng từ cụm \texttt{BR1-SW2} qua \texttt{BR1-R2} khi \texttt{BR1-SW1} gặp sự cố.}
     \label{fig:pt_t05}
 \end{figure}
@@ -155,7 +155,7 @@ Chi nhánh \texttt{BR1} sử dụng cặp bộ chuyển mạch truy cập \textt
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T06_BR3_Offline_Local_DHCP.png}
+    \includegraphics[width=0.92\textwidth]{../cisco/screenshots/IMG-PT-T06_BR3_Offline_Local_DHCP.png}
     \caption{Minh chứng kịch bản \texttt{T6}: \texttt{BR3} vận hành ở chế độ Offline và cấp phát IP bằng DHCP cục bộ trên \texttt{BR3-R}.}
     \label{fig:pt_t06}
 \end{figure}
@@ -169,21 +169,21 @@ Kết quả kiểm chứng thực tế trên cả 4 chi nhánh đều đạt (\t
     \centering
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T07_HQ_Disaster_DR_Takeover_1.png}
+        \includegraphics[width=\textwidth]{../cisco/screenshots/IMG-PT-T07_HQ_Disaster_DR_Takeover_1.png}
         \caption{Tắt toàn bộ cụm HQ và hội tụ OSPF sang \texttt{DR-R}.}
         \label{fig:pt_t07_1}
     \end{subfigure}
     \hfill
     \begin{subfigure}[b]{0.48\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T07_HQ_Disaster_DR_Takeover_2.png}
+        \includegraphics[width=\textwidth]{../cisco/screenshots/IMG-PT-T07_HQ_Disaster_DR_Takeover_2.png}
         \caption{Các chi nhánh truy cập \texttt{DR-SRV} (\texttt{10.11.20.10}).}
         \label{fig:pt_t07_2}
     \end{subfigure}
     \vspace{0.4cm}
     \begin{subfigure}[b]{0.82\textwidth}
         \centering
-        \includegraphics[width=\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T07_HQ_Disaster_DR_Takeover_3.png}
+        \includegraphics[width=\textwidth]{../cisco/screenshots/IMG-PT-T07_HQ_Disaster_DR_Takeover_3.png}
         \caption{Kiểm chứng cấp phát DHCP dự phòng và phân giải DNS trên \texttt{DR-SRV}.}
         \label{fig:pt_t07_3}
     \end{subfigure}
@@ -220,7 +220,7 @@ Kết quả kiểm thử xác nhận bảng định tuyến trên \texttt{CORE1}
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T08_BR4_Legacy_RIP_OSPF.png}
+    \includegraphics[width=0.92\textwidth]{../cisco/screenshots/IMG-PT-T08_BR4_Legacy_RIP_OSPF.png}
     \caption{Minh chứng kịch bản \texttt{T8}: Phân phối tuyến hai chiều \texttt{RIPv2 <-> OSPF} giữa vùng kế thừa \texttt{BR4} và mạng trục HQ/DR.}
     \label{fig:pt_t08}
 \end{figure}
@@ -232,7 +232,7 @@ Tuy nhiên, khi tiến hành kiểm tra thủ công bằng lệnh \texttt{tracer
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T09_No_Blackhole_SpokeTransit.png}
+    \includegraphics[width=0.92\textwidth]{../cisco/screenshots/IMG-PT-T09_No_Blackhole_SpokeTransit.png}
     \caption{Minh chứng kịch bản \texttt{T9}: Kiểm tra rút tuyến \texttt{/22} khi cô lập \texttt{BR1} và ghi nhận giới hạn thiếu GRE keepalive của Packet Tracer 9.0.0 khi chạy \texttt{tracert} thủ công.}
     \label{fig:pt_t09}
 \end{figure}
@@ -242,7 +242,7 @@ Tuy nhiên, khi tiến hành kiểm tra thủ công bằng lệnh \texttt{tracer
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T11_IPv6_OSPFv3_DualStack.png}
+    \includegraphics[width=0.92\textwidth]{../cisco/screenshots/IMG-PT-T11_IPv6_OSPFv3_DualStack.png}
     \caption{Minh chứng kịch bản \texttt{T11}: Hoạt động Dual-Stack IPv6 và quan hệ hàng xóm \texttt{OSPFv3 FULL} tại lõi HQ.}
     \label{fig:pt_t11}
 \end{figure}
@@ -264,7 +264,7 @@ Mức \texttt{WARN} của kịch bản \texttt{T10} trong báo cáo tự động
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T10_Security_SplitDNS_BR4.png}
+    \includegraphics[width=0.92\textwidth]{../cisco/screenshots/IMG-PT-T10_Security_SplitDNS_BR4.png}
     \caption{Minh chứng kịch bản \texttt{T10}: Kiểm chứng cô lập ACL cho POS/COLD/DMZ, Split-Horizon DNS và kết nối \texttt{BR4-OFF1}.}
     \label{fig:pt_t10}
 \end{figure}
@@ -312,7 +312,7 @@ T12 [WARN] FCAPS (AAA/SSH/NTP/Syslog), L2 Security, VoIP 7960 & QoS:
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T12_FCAPS_AAA_Phone7960_QoS.png}
+    \includegraphics[width=0.92\textwidth]{../cisco/screenshots/IMG-PT-T12_FCAPS_AAA_Phone7960_QoS.png}
     \caption{Minh chứng kịch bản \texttt{T12}: Xác thực SSHv2/AAA TACACS+, bảo mật L2 Snooping/DAI, cấu hình \texttt{ACL-QOS-POS-COLD} 6 dòng và trạng thái \texttt{IP Phone 7960}.}
     \label{fig:pt_t12}
 \end{figure}

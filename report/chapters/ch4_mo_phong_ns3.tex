@@ -34,7 +34,7 @@ Ba chương trình mô phỏng C++17 độc lập (\texttt{pharma\_wan\_baseline
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.92\textwidth]{../Package_2_ns3_Simulation/screenshots_to_capture/IMG-NS3-01_Build_Success.png}
+\includegraphics[width=0.92\textwidth]{../ns3/screenshots/IMG-NS3-01_Build_Success.png}
 \caption{Kết quả biên dịch thành công các mã nguồn mô phỏng C++ trên môi trường NS-3}\label{fig:ns3-build}
 \end{figure}
 
@@ -103,13 +103,13 @@ Ngược lại, trong kịch bản suy hao ngầm (\textit{Brownout}) tại $t =
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.98\textwidth]{../Package_2_ns3_Simulation/ns3_simulation/results/fig1_baseline_congestion_loss_brownout.png}
+\includegraphics[width=0.98\textwidth]{../ns3/results/fig1_baseline_congestion_loss_brownout.png}
 \caption{Kết quả thực nghiệm Baseline trên NS-3: Bufferbloat (EXP-A), suy giảm TCP dưới lỗi ngẫu nhiên/cụm (EXP-B) và so sánh Blackout với Brownout (EXP-C)}\label{fig:ns3-baseline-fig1}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.92\textwidth]{../Package_2_ns3_Simulation/screenshots_to_capture/IMG-NS3-02_Run_Baseline_Terminal.png}
+\includegraphics[width=0.92\textwidth]{../ns3/screenshots/IMG-NS3-02_Run_Baseline_Terminal.png}
 \caption{Nhật ký thực thi 23 lượt mô phỏng Baseline (\texttt{pharma\_wan\_baseline}) trên NS-3.49}\label{fig:ns3-baseline-term}
 \end{figure}
 
@@ -157,7 +157,7 @@ Do lần chạy lại trọn bộ 35/35 cấu hình sau bản vá trên máy ả
 \begin{tcolorbox}[colback=orange!5!white, colframe=orange!75!black, title={\textbf{PLACEHOLDER --- Đang chờ cập nhật kết quả chạy lại 35/35 cấu hình (Kịch bản 1)}}]
 \textbf{Hạng mục cần bổ sung sau khi chạy lại \texttt{pharma\_opt\_scenario1\_aqm\_qos --scheme=All} trên Ubuntu \texttt{ns-3.49}:}
 \begin{itemize}
-    \item \textbf{Biểu đồ so sánh 4 khung (\texttt{Hình 4.x}):} Tệp \texttt{../Package\_2\_ns3\_Simulation/ns3\_simulation/results/fig2\_opt1\_aqm\_qos\_vs\_cisco.png} được vẽ lại từ đủ 35 cấu hình sau bản vá \texttt{Quantum=1514} và gỡ lồng \texttt{TbfQueueDisc}.
+    \item \textbf{Biểu đồ so sánh 4 khung (\texttt{Hình 4.x}):} Tệp \texttt{../ns3/results/fig2\_opt1\_aqm\_qos\_vs\_cisco.png} được vẽ lại từ đủ 35 cấu hình sau bản vá \texttt{Quantum=1514} và gỡ lồng \texttt{TbfQueueDisc}.
     \item \textbf{Bảng số liệu đối chiếu đầy đủ (\texttt{Bảng 4.x}):} Tổng hợp các chỉ số \texttt{VoIP Delay Mean/$p_{99}$}, \texttt{VoIP Loss}, \texttt{POS/GSP Delay $p_{99}$}, \texttt{Band 1/Band 2 Sojourn $p_{99}$} và \texttt{Total Goodput} từ \texttt{opt1\_aqm\_qos\_comparison.csv} (35 dòng) cho cả 6 phương án (\texttt{DropTail}, \texttt{CiscoBuggy}, \texttt{CiscoFixed}, \texttt{PrioRed}, \texttt{Cobalt}, \texttt{FqCoDel}), kèm khảo sát độ nhạy \texttt{Target} ($2/5/10\text{ ms}$) và ngưỡng VoIP Policer ($15\%/20\%/25\%$).
     \item \textbf{Ảnh chụp terminal xác nhận:} Cập nhật \texttt{IMG-NS3-03\_Run\_Opt1\_AQM\_Terminal.png} hiển thị thông báo hoàn tất đủ 35/35 lượt chạy.
 \end{itemize}
@@ -262,19 +262,19 @@ Biểu đồ tổng hợp bốn khung từ dữ liệu \texttt{ns-3.49} thật �
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.98\textwidth]{../Package_2_ns3_Simulation/ns3_simulation/results/fig3_opt2_bbr_vs_cubic_newreno.png}
+\includegraphics[width=0.98\textwidth]{../ns3/results/fig3_opt2_bbr_vs_cubic_newreno.png}
 \caption{Kết quả thực nghiệm Cải tiến 2 trên NS-3.49: So sánh TCP BBR, CUBIC và NewReno theo tỷ lệ mất gói, diễn biến thời gian, kẹp MSS 1360 và công bằng liên giao thức}\label{fig:ns3-opt2-fig3}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.92\textwidth]{../Package_2_ns3_Simulation/screenshots_to_capture/IMG-NS3-04_Run_Opt2_TCP_Terminal.png}
+\includegraphics[width=0.92\textwidth]{../ns3/screenshots/IMG-NS3-04_Run_Opt2_TCP_Terminal.png}
 \caption{Nhật ký thực thi hoàn tất 60 cấu hình Kịch bản 2 (\texttt{pharma\_opt\_scenario2\_tcp\_wan}) trên NS-3.49}\label{fig:ns3-opt2-term}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.92\textwidth]{../Package_2_ns3_Simulation/screenshots_to_capture/IMG-NS3-05_Results_XML_CSV_PNG.png}
+\includegraphics[width=0.92\textwidth]{../ns3/screenshots/IMG-NS3-05_Results_XML_CSV_PNG.png}
 \caption{Các tệp dữ liệu thực nghiệm CSV, chuỗi thời gian, biểu đồ PNG và đầu ra \texttt{FlowMonitor} XML trên Ubuntu}\label{fig:ns3-results-files}
 \end{figure}
 
