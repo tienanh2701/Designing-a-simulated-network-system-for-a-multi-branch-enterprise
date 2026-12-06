@@ -1,0 +1,171 @@
+\chapter{Kiến trúc và Thiết kế Hệ thống Mạng}
+\label{ch:kien-truc}
+
+\section{Kiến trúc tổng thể 7 phân khu và mô hình phân lớp}
+\label{sec:topo-tong-the}
+
+Hệ thống mạng chuỗi nhà thuốc được tổ chức thành \textbf{7 phân khu độc lập} gồm 57 thiết bị (24 thiết bị mạng, 5 máy chủ, 28 thiết bị đầu cuối đại diện) kết nối qua 64 liên kết vật lý. Toàn cảnh sơ đồ triển khai trên Cisco Packet Tracer được thể hiện tại Hình~\ref{fig:pt-topology}, và vai trò từng phân khu được tóm tắt trong Bảng~\ref{tab:7-phan-khu}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-00_Toan_canh_57_thiet_bi.png}
+  \caption{Sơ đồ toàn cảnh 7 phân khu, 57 thiết bị và 64 liên kết trên Cisco Packet Tracer 9.0.0}
+  \label{fig:pt-topology}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp 7 phân khu kiến trúc trong hệ thống mạng doanh nghiệp}
+\label{tab:7-phan-khu}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{2.3cm} p{2.5cm} p{3.6cm} X}
+\toprule
+Phân khu & Hạng / Vai trò & Thiết bị chính & Quy hoạch IP và đặc trưng định tuyến \\
+\midrule
+ISP / Internet (3 TB) & Hai nhà mạng độc lập & \texttt{ISP-A} (AS 100), \texttt{ISP-B} (AS 200), \texttt{INET-SRV} & \texttt{203.0.113.0/24}, \texttt{198.51.100.0/24}, peering \texttt{192.0.2.0/30}, Public DNS/HTTP \texttt{8.8.8.8}. \\
+HQ (17 TB) & Trụ sở chính (AS 65001) & \texttt{EDGE1/2}, \texttt{CORE1/2}, \texttt{ACC-SW1/2}, \texttt{SRV-SW}, 3 Server & \texttt{10.10.0.0/16}, Public PI \texttt{45.120.88.0/28}, IPv6 \texttt{2001:DB8:10::/48}; Collapsed Core, Dual-Hub, \texttt{OSPF Area 0} + \texttt{OSPFv3} + \texttt{eBGP}. \\
+DR (3 TB) & Dự phòng thảm họa (AS 65002) & \texttt{DR-R} (Dual-ISP, Hub 3), \texttt{DR-SW}, \texttt{DR-SRV} & \texttt{10.11.20.0/24} (Server), \texttt{10.11.99.0/24} (MGMT); Dual-DCI (\texttt{Tunnel10/20}), ERP Replica, Backup DHCP/DNS. \\
+\texttt{BR1} (10 TB) & Flagship -- Hạng L & \texttt{BR1-R1/R2}, \texttt{BR1-SW1/SW2} + 6 đầu cuối & \texttt{10.100.0.0/22} (9 VLAN), \texttt{OSPF Area 11}; vòng chữ U dự phòng kép HSRP Track + Switch \texttt{LACP Po1}. \\
+\texttt{BR2} (7 TB) & Tiêu chuẩn -- Hạng M & \texttt{BR2-R1/R2}, \texttt{BR2-SW} + 4 đầu cuối & \texttt{10.100.4.0/22} (9 VLAN), \texttt{OSPF Area 12}; 2 Router HSRP Track nối chung 1 Access Switch, Dual DHCP Helper. \\
+\texttt{BR3} (7 TB) & Cửa hàng nhỏ -- Hạng S & \texttt{BR3-R} (Dual-WAN), \texttt{BR3-SW} + 5 đầu cuối & \texttt{10.100.8.0/22} (9 VLAN), \texttt{OSPF Area 13}; 1 Router Dual-WAN, 8 pool Local DHCP bán hàng offline và Local DIA. \\
+\texttt{BR4} (10 TB) & Kế thừa M\&A & Mới: \texttt{BR4-GW/SW}; Cũ: \texttt{BR4-LEG-R} (1941), \texttt{BR4-LEG-SW} (2950) & Mới: \texttt{10.100.12.0/22} (\texttt{Area 14}); Transit \texttt{VLAN 49} (\texttt{192.168.49.0/30}); Kho cũ: \texttt{192.168.40.0/23} (\texttt{RIPv2}, \texttt{PVST}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Thay vì dùng kiến trúc Full-Mesh đòi hỏi $N(N-1)/2 = 2.016$ đường hầm IPsec khi chuỗi đạt 64 chi nhánh, hệ thống chọn mô hình \textbf{Hub-and-Spoke phân cấp đa Hub} gồm hai điểm tập trung ngay tại trụ sở chính (\texttt{EDGE1} là Hub~1, \texttt{EDGE2} là Hub~2) và điểm tập trung thứ ba tại trung tâm dự phòng (\texttt{DR-R} là Hub~3). Số đường hầm chỉ tăng tuyến tính $3N$, phù hợp với đặc thù hơn 90\% lưu lượng nghiệp vụ (POS, ERP, cảnh báo kho lạnh) hướng về cụm máy chủ trung tâm. Việc bố trí đồng thời hai Hub tại \texttt{HQ} loại bỏ hiện tượng định tuyến vòng qua \texttt{DR} (\textit{hairpinning}) khi \texttt{EDGE1} gặp sự cố hoặc bảo trì.
+
+Tại Trụ sở chính \texttt{HQ}, hệ thống triển khai mô hình \textbf{Collapsed Core 2 lớp} theo khuyến nghị \textit{Cisco Campus LAN CVD}. Cặp switch đa lớp \texttt{CORE1}/\texttt{CORE2} (Catalyst 3650-24PS) ghép kênh \texttt{LACP Port-Channel 1} (\texttt{Gi1/0/23--24}) đảm nhiệm cả chức năng phân phối lẫn lõi, nối xuống ba switch truy cập chuyên biệt theo mức độ rủi ro: \texttt{ACC-SW1} phục vụ khối văn phòng và thoại IP, \texttt{ACC-SW2} cô lập IoT/Camera/Wi-Fi khách, còn \texttt{SRV-SW} tách riêng cụm máy chủ lõi (\texttt{HQ-SRV1}, \texttt{HQ-SRV2}) và máy chủ vùng đệm (\texttt{DMZ-WEB}). Toàn bộ 6 SVI nội bộ tin cậy trên \texttt{CORE1}/\texttt{CORE2} không gắn ACL để giữ tốc độ chuyển mạch phần cứng tối đa; chỉ hai vùng rủi ro cao (\texttt{Vlan15 DMZ} và \texttt{Vlan60 GUEST}) áp dụng danh sách lọc tĩnh gọn nhẹ xử lý trực tiếp trên bộ nhớ TCAM.
+
+Ở tầng chi nhánh, cấu trúc thiết bị được phân hóa theo lưu lượng và ngân sách đầu tư. Chi nhánh hạng L (\texttt{BR1}) dùng hai router chạy HSRP kết hợp hai switch ghép \texttt{LACP Po1} tạo vòng chữ U chịu lỗi kép. Chi nhánh hạng M (\texttt{BR2}) giữ hai router HSRP nhưng rút gọn còn một switch truy cập để cân bằng chi phí. Chi nhánh hạng S (\texttt{BR3}) tối giản thành một router Dual-WAN chạy Local DHCP giúp thu ngân vẫn bán hàng ngoại tuyến khi đứt cả hai đường truyền. Riêng chi nhánh \texttt{BR4} giữ nguyên cặp thiết bị kho dược cũ (\texttt{1941} và \texttt{2950-24}) phía sau ranh giới L3 \texttt{VLAN 49}.
+
+\section{Quy hoạch VLAN, không gian IPv4 Supernet \texttt{/22} và Dual-Stack IPv6}
+\label{sec:quy-hoach-ip-vlan}
+
+Để mở rộng mượt mà lên 64 chi nhánh mà không gây phân mảnh bảng định tuyến lõi, toàn bộ mạng LAN chi nhánh được cấp từ khối tổng \texttt{10.100.0.0/16}. Mỗi chi nhánh thứ $n$ ($n \in \{1, 2, \dots, 64\}$) nhận cố định một khối \textbf{Supernet \texttt{/22}} (tương đương 4 dải \texttt{/24} liên tiếp, 1.022 địa chỉ khả dụng trước chia VLSM) theo công thức:
+\begin{equation}
+  \text{Supernet}(n) = \texttt{10.100.}\big(4 \times (n - 1)\big)\texttt{.0/22}, \qquad n \in \{1, 2, \dots, 64\}
+  \label{eq:supernet}
+\end{equation}
+
+Theo công thức~\eqref{eq:supernet}, bốn chi nhánh đang triển khai nhận lần lượt \texttt{10.100.0.0/22} (\texttt{BR1}), \texttt{10.100.4.0/22} (\texttt{BR2}), \texttt{10.100.8.0/22} (\texttt{BR3}) và \texttt{10.100.12.0/22} (\texttt{BR4}). Quy ước gán IP tĩnh thống nhất toàn hệ thống: địa chỉ \texttt{+1} làm Gateway/HSRP VIP, \texttt{+2} và \texttt{+3} cho cặp router/core dự phòng, còn 10 địa chỉ đầu tiên (\texttt{+1}..\texttt{+10}) luôn được loại trừ khỏi vùng cấp phát DHCP. Bảng~\ref{tab:vlan-plan} chi tiết hóa cấu trúc 9 VLAN chuẩn chi nhánh cùng các VLAN đặc thù tại HQ, DR và phân khu kế thừa \texttt{BR4}.
+
+\begin{table}[H]
+\centering
+\caption{Quy hoạch phân vùng VLAN chuẩn chi nhánh, HQ, DR và phân khu kế thừa}
+\label{tab:vlan-plan}
+\small
+\begin{tabularx}{\textwidth}{c l X c c c l}
+\toprule
+\textbf{VLAN} & \textbf{Tên} & \textbf{Chức năng nghiệp vụ} & \textbf{Offset} & \textbf{Prefix} & \textbf{Host} & \textbf{Subnet HQ / DR / IPv6} \\
+\midrule
+10 & \texttt{POS} & Quầy bán hàng, liên thông GPP / PCI & $+0.\,0$ & /26 & 62 & Chỉ tại chi nhánh \\
+30 & \texttt{IOT} & Cảm biến môi trường chung & $+0.\,64$ & /26 & 62 & HQ: \texttt{10.10.30.0/24} \\
+31 & \texttt{COLD} & Cảm biến kho lạnh $+2^\circ$C--$+8^\circ$C (GSP) & $+0.\,128$ & /27 & 30 & Chỉ tại chi nhánh \\
+80 & \texttt{KIOSK} & Kiosk tra cứu y tế sảnh công cộng & $+0.\,160$ & /27 & 30 & Chỉ tại chi nhánh \\
+40 & \texttt{OFFICE} & Máy trạm dược sĩ, kế toán, quản trị & $+1.\,0$ & /26 & 62 & HQ: \texttt{10.10.40.0/24} + IPv6 \texttt{::40::/64} \\
+50 & \texttt{VOIP} & Điện thoại IP tư vấn (DSCP EF) & $+1.\,64$ & /26 & 62 & HQ: \texttt{10.10.50.0/24} \\
+60 & \texttt{GUEST} & Wi-Fi miễn phí cho khách hàng & $+1.\,128$ & /25 & 126 & HQ: \texttt{10.10.60.0/24} \\
+70 & \texttt{CAM} & Camera giám sát an ninh và NVR & $+2.\,0$ & /26 & 62 & HQ: \texttt{10.10.70.0/24} \\
+99 & \texttt{MGMT} & Quản trị thiết bị (SSH/TACACS/OSPF) & $+3.\,0$ & /27 & 30 & HQ \texttt{.99.0/24}, DR \texttt{10.11.99.0/24}, IPv6 \texttt{::99::/64} \\
+\midrule
+15 & \texttt{DMZ} & Web công khai \texttt{shop.pharma.vn} & -- & /24 & 254 & HQ: \texttt{10.10.15.0/24} (NAT \texttt{45.120.88.10}) \\
+20 & \texttt{SERVER} & Máy chủ ERP, DNS, DHCP, AAA, NTP & -- & /24 & 254 & HQ \texttt{.20.0/24}, DR \texttt{10.11.20.0/24}, IPv6 \texttt{::20::/64} \\
+49 & \texttt{LEG\_TR} & Liên kết L3 Transit \texttt{BR4-GW}--\texttt{LEG-R} & -- & /30 & 2 & \texttt{192.168.49.0/30} (tại \texttt{BR4}) \\
+40/41 & \texttt{LEG\_WH} & Kho dược và kho lạnh cũ \texttt{BR4} & -- & /24 & 254 & \texttt{192.168.40.0/24} \& \texttt{.41.0/24} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Song song với IPv4, trục lõi HQ triển khai sẵn \textbf{Dual-Stack IPv6} trên khối \texttt{2001:DB8:10::/48} nhằm chuẩn bị lộ trình chuyển đổi dài hạn. Ba phân vùng cốt lõi gồm \texttt{Vlan20} (\texttt{2001:DB8:10:20::/64}, máy chủ \texttt{HQ-SRV1 ::10}), \texttt{Vlan40} (\texttt{2001:DB8:10:40::/64}, máy quản trị \texttt{HQ-ADMIN-PC ::100}) và \texttt{Vlan99} (\texttt{2001:DB8:10:99::/64}) được định tuyến qua giao thức \texttt{OSPFv3 Area 0} giữa \texttt{CORE1} và \texttt{CORE2}.
+
+\section{Kết nối WAN, Overlay GRE over IPsec và Định tuyến đa giao thức}
+\label{sec:wan-dinh-tuyen}
+
+\subsection{Mạng nền Dual-ISP, eBGP, GRE over IPsec và NAT}
+
+Mạng nền Internet gồm \texttt{ISP-A} (AS 100, dải \texttt{203.0.113.0/24}) và \texttt{ISP-B} (AS 200, dải \texttt{198.51.100.0/24}) thiết lập phiên ngang hàng \textbf{eBGP} qua liên kết \texttt{192.0.2.0/30}. Cụm biên \texttt{HQ} (\texttt{EDGE1}, \texttt{EDGE2} -- AS 65001) và \texttt{DR} (\texttt{DR-R} -- AS 65002) kết nối eBGP lên hai nhà mạng, chỉ quảng bá dải địa chỉ công cộng độc lập nhà mạng (PI) \texttt{45.120.88.0/28} (neo bằng tuyến tĩnh \texttt{Null0}) và không làm rò rỉ bất kỳ tiền tố nội bộ \texttt{10.0.0.0/8} hay \texttt{192.168.0.0/16} nào ra bảng định tuyến Internet.
+
+Để truyền gói multicast định tuyến động \texttt{OSPFv2} qua Internet công cộng mà vẫn bảo mật tuyệt đối dữ liệu bán hàng và hồ sơ kho lạnh, hệ thống thiết lập \textbf{14 đường hầm GRE over IPsec} (2 đường \textit{Dual-DCI} giữa HQ--DR và 12 đường nối 4 chi nhánh về 3 Hub) sử dụng bộ mã hóa \texttt{IKEv1 AES-256 / SHA / DH Group 5} cùng \texttt{ESP AES-256-SHA}. Mỗi router biên đều cài đặt tuyến tĩnh host \texttt{/32} trỏ tới địa chỉ đầu xa của đường hầm qua đúng next-hop nhà mạng tương ứng nhằm chặn tuyệt đối lỗi định tuyến đệ quy (\textit{Recursive Routing Flap}). Đồng thời, do phần đầu đóng gói GRE (4~byte), IP ngoài (20~byte) và ESP AES-256/SHA (tối đa khoảng 60~byte) làm tăng kích thước gói tin trên chuẩn Ethernet 1500~byte, toàn bộ 14 đường hầm được chuẩn hóa tham số:
+\begin{equation}
+  \text{MTU}_{\text{Tunnel}} = 1400\text{ byte}, \qquad \text{MSS}_{\text{TCP}} = 1400 - 20 - 20 = 1360\text{ byte}
+  \label{eq:mtu-mss}
+\end{equation}
+Việc cấu hình đồng bộ \texttt{ip mtu 1400} và \texttt{ip tcp adjust-mss 1360} ngăn chặn phân mảnh gói tin IPv4 trên đường truyền WAN. Bảng~\ref{tab:tunnels} liệt kê chi tiết quy hoạch 14 đường hầm Overlay.
+
+\begin{table}[H]
+\centering
+\caption{Quy hoạch 14 đường hầm Overlay GRE over IPsec (Dual-DCI và 3 tầng Hub)}
+\label{tab:tunnels}
+\small
+\begin{tabularx}{\textwidth}{l l l l X c c}
+\toprule
+\textbf{Đường hầm} & \textbf{Đầu Hub} & \textbf{IP Hub} & \textbf{Đầu Spoke/DR} & \textbf{Subnet \texttt{/30}} & \textbf{OSPF Area} & \textbf{Cost} \\
+\midrule
+\texttt{Tunnel10} (DCI1) & \texttt{EDGE1} & \texttt{172.16.100.1} & \texttt{DR-R} (\texttt{Gi0/0}) & \texttt{172.16.100.0/30} & Area 0 & 20 \\
+\texttt{Tunnel20} (DCI2) & \texttt{EDGE2} & \texttt{172.16.100.5} & \texttt{DR-R} (\texttt{Gi0/1}) & \texttt{172.16.100.4/30} & Area 0 & 25 \\
+\midrule
+\texttt{T101 / T201 / T301} & \texttt{E1 / E2 / DR} & \texttt{172.16.\{1,2,3\}.1} & \texttt{BR1-R1 / R2} & \texttt{172.16.\{1,2,3\}.0/30} & Area 11 & 10 / 50 / 200 \\
+\texttt{T102 / T202 / T302} & \texttt{E1 / E2 / DR} & \texttt{172.16.\{1,2,3\}.5} & \texttt{BR2-R1 / R2} & \texttt{172.16.\{1,2,3\}.4/30} & Area 12 & 10 / 50 / 200 \\
+\texttt{T103 / T203 / T303} & \texttt{E1 / E2 / DR} & \texttt{172.16.\{1,2,3\}.9} & \texttt{BR3-R} & \texttt{172.16.\{1,2,3\}.8/30} & Area 13 & 10 / 50 / 200 \\
+\texttt{T104 / T204 / T304} & \texttt{E1 / E2 / DR} & \texttt{172.16.\{1,2,3\}.13} & \texttt{BR4-GW} & \texttt{172.16.\{1,2,3\}.12/30} & Area 14 & 10 / 50 / 200 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Về dịch vụ NAT và DNS, cả \texttt{EDGE1} và \texttt{EDGE2} cùng thực hiện \textbf{Static NAT} ánh xạ máy chủ \texttt{DMZ-WEB} (\texttt{10.10.15.10}) ra địa chỉ công cộng \texttt{45.120.88.10}. Kết hợp với \textbf{Split-Horizon DNS}, khách hàng ngoài Internet hoặc Wi-Fi khách phân giải \texttt{shop.pharma.vn} về \texttt{45.120.88.10} qua \texttt{INET-SRV} (\texttt{8.8.8.8}), trong khi nhân viên nội bộ phân giải thẳng về \texttt{10.10.15.10} qua \texttt{HQ-SRV1}/\texttt{DR-SRV} để tránh \textit{NAT Hairpinning}. Tại các chi nhánh, lưu lượng \texttt{GUEST} và Web văn phòng thoát thẳng ra Internet bằng \textbf{Local DIA PAT} (\texttt{ACL-NAT-DIA} loại trừ gói GRE và lưu lượng nội bộ) trên cổng \texttt{ISP-A}, giảm tải đường hầm VPN; khi đứt \texttt{ISP-A}, lưu lượng tự động chuyển sang Central NAT qua \texttt{EDGE2}.
+
+\subsection{OSPF Multi-Area chống Blackhole/Spoke-Transit và tích hợp M\&A \texttt{BR4}}
+
+Mặt phẳng định tuyến nội bộ sử dụng \textbf{OSPFv2 Multi-Area} kết hợp nguyên tắc tách vùng theo từng chi nhánh: trụ sở \texttt{HQ}, trung tâm \texttt{DR} và hai tuyến DCI nằm trong \texttt{Area 0}, còn mỗi chi nhánh thứ $n$ sở hữu một vùng độc lập \texttt{Area (10 + n)} (cụ thể \texttt{BR1}--\texttt{BR4} lần lượt là \texttt{Area 11}--\texttt{Area 14}). Trên cả ba bộ định tuyến biên vùng ABR (\texttt{EDGE1}, \texttt{EDGE2}, \texttt{DR-R}), mỗi vùng chi nhánh chỉ tóm tắt đúng khối \texttt{/22} của riêng nó bằng lệnh \texttt{area <10+n> range <subnet> 255.255.252.0}. Cơ chế này giải quyết triệt để hai rủi ro:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Chống Blackhole:} Nếu một chi nhánh (ví dụ \texttt{BR1}) bị cô lập hoàn toàn, vùng \texttt{Area 11} không còn tiền tố hoạt động nào nên ABR lập tức rút duy nhất tuyến \texttt{10.100.0.0/22} khỏi \texttt{Area 0}, tránh giữ lại tuyến tổng hợp \texttt{/16} kèm \texttt{Null0} gây mất gói.
+  \item \textbf{Chống Spoke-Transit:} Vì các chi nhánh thuộc các Area khác nhau và không chia sẻ cơ sở dữ liệu trạng thái liên kết (LSDB), lưu lượng giữa hai chi nhánh hoặc từ HQ sang DR không bao giờ bị đẩy vòng qua đường truyền FTTH của một cửa hàng nhỏ.
+\end{itemize}
+
+Trên tất cả các đường hầm GRE, bộ định thời OSPF được điều chỉnh về \texttt{hello-interval 3} và \texttt{dead-interval 9}, cho phép phát hiện đứt đường hầm trong đúng 9 giây. Thứ tự ưu tiên đường đi tuân theo chuỗi chi phí $C_{\text{EDGE1}} = 10 < C_{\text{EDGE2}} = 50 < C_{\text{DR-R}} = 200$ (kèm \texttt{ip ospf cost 50} trên liên kết \texttt{EDGE2}--\texttt{CORE1/2}), cùng tuyến mặc định 3 bậc từ eBGP về OSPF.
+
+Tại chi nhánh kế thừa \texttt{BR4}, phân khu kho dược cũ (\texttt{192.168.40.0/24} và \texttt{192.168.41.0/24}) chạy \texttt{RIPv2} trên \texttt{BR4-LEG-R} và \texttt{802.1D PVST} trên switch \texttt{BR4-LEG-SW} (2950-24). Router \texttt{BR4-GW} đóng vai trò ASBR thực hiện \textbf{Mutual Redistribution} qua ranh giới L3 \texttt{VLAN 49} (\texttt{192.168.49.0/30}): phân phối tuyến RIP sang OSPF dạng \texttt{O E2} (\texttt{redistribute rip metric 20 subnets}), quảng bá tuyến transit \texttt{192.168.49.0/30} vào \texttt{Area 14} để bảo đảm tuyến hồi đáp cho gói quản trị AAA/Syslog/SSH từ \texttt{BR4-LEG-R} về \texttt{HQ-SRV2}, đồng thời phân phối ngược OSPF và tuyến mặc định vào RIP. Ranh giới L3 tại \texttt{BR4-LEG-R} chặn hoàn toàn khung BPDU \texttt{802.1D}, giữ nguyên tốc độ hội tụ \texttt{Rapid-PVST+} của khu bán lẻ mới.
+
+\section{Dự phòng 5 lớp, Bảo mật chiều sâu và Chất lượng dịch vụ QoS}
+\label{sec:ha-sec-qos}
+
+\subsection{Kiến trúc dự phòng 5 lớp và dịch vụ hạ tầng}
+
+Khả năng chịu lỗi của hệ thống được thiết kế đồng bộ từ biên mạng xuống tầng dịch vụ:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Biên Internet Dual-ISP:} Mọi địa điểm đều đấu nối độc lập hai nhà mạng kèm khóa tuyến \texttt{/32} cho từng đường hầm.
+  \item \textbf{Đa Hub VPN và Dual-DCI:} Tự động chuyển từ \texttt{EDGE1} sang \texttt{EDGE2} tại HQ và sang \texttt{DR-R} khi xảy ra thảm họa toàn HQ.
+  \item \textbf{HSRP Active/Active kèm Interface Tracking:} Tại HQ, 8 VLAN chia đôi tải giữa \texttt{CORE1} (\texttt{VLAN 15, 20, 40, 99}) và \texttt{CORE2} (\texttt{VLAN 30, 50, 60, 70}), đồng bộ \texttt{Rapid-PVST+ Root Bridge} trùng với thiết bị HSRP Active để tránh lưu lượng đi ngang qua \texttt{Po1}. Mỗi Core đặt mức ưu tiên \texttt{115/100} và theo dõi đồng thời cả hai cổng uplink (\texttt{Gi1/0/1}, \texttt{Gi1/0/2}): mất một uplink ưu tiên giảm còn 105 (vẫn giữ Active vì còn đường lên Edge còn lại), mất cả hai uplink ưu tiên hạ xuống 95 ($< 100$) để nhường quyền ngay lập tức. Tại \texttt{BR1} và \texttt{BR2}, cặp router đặt ưu tiên \texttt{105/100} theo dõi cổng WAN \texttt{Gi0/0}, lập tức hạ xuống 95 khi đứt WAN.
+  \item \textbf{Chuyển mạch L2 \texttt{LACP Po1} và \texttt{Rapid-PVST+}:} Ghép kênh chuẩn mở \texttt{IEEE 802.1AX} trên cặp switch lõi HQ và chi nhánh Flagship \texttt{BR1}; mọi switch truy cập HQ đều nối kép lên cả \texttt{CORE1} và \texttt{CORE2}.
+  \item \textbf{Cấp phát IP dự phòng (Split-Scope Dual DHCP và Local DHCP):} Hai chi nhánh \texttt{BR1}, \texttt{BR2} dùng đồng thời hai địa chỉ Relay (\texttt{HQ-SRV1 10.10.20.10} và \texttt{DR-SRV 10.11.20.10}) với dải cấp phát tách biệt có khoảng đệm an toàn (\textit{Guard Band}) để không bao giờ cấp trùng IP (ví dụ với subnet \texttt{/26}: \texttt{HQ-SRV1} cấp \texttt{+11..+35}, đệm \texttt{+36..+39}, \texttt{DR-SRV} cấp \texttt{+40..+59}). Riêng \texttt{BR3} và \texttt{BR4} chạy 8 pool Local DHCP ngay trên router chi nhánh giúp duy trì hoạt động nội bộ khi mất hoàn toàn kết nối WAN.
+\end{enumerate}
+
+\subsection{Bảo mật chiều sâu 4 lớp và chính sách QoS \texttt{PM-WAN-QOS}}
+
+Cơ chế bảo vệ hệ thống tuân theo mô hình \textit{Defense-in-Depth} 4 lớp, tổng hợp các chính sách kiểm soát truy cập và ưu tiên lưu lượng trong Bảng~\ref{tab:sec-qos}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Lớp 1 -- Bảo vệ truy cập L2 (Switch 2960):} Kích hoạt \texttt{DHCP Snooping} (tắt Option 82 bằng lệnh \texttt{no ip dhcp snooping information option} để tương thích DHCP Relay, bật \texttt{trust} trên các cổng uplink và cổng \texttt{SRV-SW Fa0/1} nối tới \texttt{HQ-SRV1}), kết hợp kiểm tra ARP động (\texttt{DAI}), giới hạn địa chỉ MAC \texttt{port-security maximum 2 violation restrict} (đủ cho 1 IP Phone và 1 PC mà không làm sập cổng bán hàng khi vi phạm), cùng \texttt{PortFast} và \texttt{BPDU Guard}.
+  \item \textbf{Lớp 2 -- Phân vùng L3 bằng 5 bộ ACL:} Mọi ACL gắn chiều vào (\texttt{in}) đều đặt quy tắc mở gói multicast HSRP (\texttt{224.0.0.2:1985}) ở dòng đầu nhằm tránh lỗi \textit{Split-Brain}. Riêng \texttt{ACL-DMZ-ISOLATE} trên \texttt{CORE1/2} dùng quy tắc phi trạng thái đối xứng cổng (\texttt{src eq 80/443 -> dst gt 1023}) phù hợp năng lực phần cứng mô phỏng của switch 3650.
+  \item \textbf{Lớp 3 -- Mã hóa WAN và QoS:} Mã hóa 100\% đường hầm bằng IPsec AES-256 và áp dụng chính sách \texttt{PM-WAN-QOS} trên cổng WAN của toàn bộ 9 router \texttt{2911}. Lớp thoại \texttt{CM-VOIP} (DSCP EF) nhận hàng đợi ưu tiên độ trễ thấp \texttt{LLQ 20\%}; lớp giao dịch và kho lạnh \texttt{CM-POS-COLD} nhận \texttt{CBWFQ 35\%} lọc chính xác 6 dòng hai chiều tới ba địa chỉ máy chủ cốt lõi (\texttt{10.10.20.10}, \texttt{10.10.20.11}, \texttt{10.11.20.10}) để lưu lượng Camera và Guest không chiếm nhầm băng thông ưu tiên; phần còn lại \texttt{45\%} thuộc \texttt{class-default}.
+  \item \textbf{Lớp 4 -- Mặt phẳng quản trị (FCAPS):} Tắt hoàn toàn Telnet, bật \texttt{SSHv2} khóa RSA 1024-bit kèm \texttt{ACL-MGMT-VTY} trên 22 thiết bị doanh nghiệp; tập trung xác thực \texttt{AAA TACACS+} (có dự phòng tài khoản \texttt{local} khi mất WAN), đồng bộ thời gian \texttt{NTPv4}, thu thập nhật ký \texttt{Syslog} và giám sát \texttt{SNMP} về máy chủ \texttt{HQ-SRV2} (\texttt{10.10.20.11}).
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Ma trận các chính sách ACL phân vùng bảo mật và QoS trên toàn hệ thống}
+\label{tab:sec-qos}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.1cm} p{2.7cm} X}
+\toprule
+Chính sách / ACL & Vị trí áp dụng & Nội dung kiểm soát và mục đích bảo vệ \\
+\midrule
+\texttt{ACL-DMZ-ISOLATE} & \texttt{CORE1/2} (\texttt{Vlan15 in}) & Mở HSRP, phản hồi HTTP/HTTPS (\texttt{src 80/443 -> dst >1023}), \texttt{Syslog/NTP} về \texttt{10.10.20.11}; chặn DMZ khởi tạo phiên vào LAN nội bộ. \\
+\texttt{ACL-GUEST-ISOLATE} & \texttt{CORE1/2}, \texttt{BR1..4} (\texttt{Vlan60 in}) & Mở HSRP, DHCP, DNS, Web DMZ và Internet; chặn tuyệt đối mọi dải Private (\texttt{10/8}, \texttt{172.16/12}, \texttt{192.168/16}). \\
+\texttt{ACL-POS-ISOLATE} & \texttt{BR1..4} (\texttt{Vlan10 in}) & Chỉ cho phép HSRP, DHCP, DNS nội bộ, NTP và máy chủ ERP (\texttt{HQ-SRV1}, \texttt{DR-SRV}); chặn Internet và truy cập ngang (GPP/PCI-DSS). \\
+\texttt{ACL-COLD-ISOLATE} & \texttt{BR1..3} (\texttt{Vlan31 in}) & Chỉ cho phép gửi dữ liệu giám sát kho lạnh về \texttt{HQ-SRV2} và \texttt{DR-SRV}; chặn tuyệt đối Internet và các VLAN khác (GSP/WHO). \\
+\texttt{ACL-MGMT-VTY} & \texttt{line vty 0 4} (22 TB DN) & Chỉ cho phép \texttt{SSHv2} từ các subnet quản trị/văn phòng; chặn hoàn toàn Telnet và truy cập từ Internet, DMZ, Guest. \\
+\texttt{PM-WAN-QOS} & Output WAN (9 Router 2911) & \texttt{CM-VOIP} (\texttt{LLQ 20\%}, DSCP EF), \texttt{CM-POS-COLD} (\texttt{CBWFQ 35\%}, 6 dòng lọc 3 IP máy chủ lõi), \texttt{class-default} (\texttt{45\%}). \\
+\bottomrule
+\end{tabularx}
+\end{table}

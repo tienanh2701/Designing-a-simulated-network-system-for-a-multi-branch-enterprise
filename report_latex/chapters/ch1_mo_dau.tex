@@ -1,0 +1,74 @@
+\chapter{Mở đầu}
+\label{ch:mo-dau}
+
+\section{Hệ thống mạng doanh nghiệp được mô phỏng}
+\label{sec:he-thong-mo-phong}
+
+Đồ án này thiết kế và mô phỏng hoàn chỉnh hạ tầng mạng cho một \textbf{chuỗi nhà thuốc và dược phẩm đa chi nhánh} vận hành trên phạm vi rộng. Khác với mạng văn phòng hành chính thông thường, hệ thống mạng của chuỗi bán lẻ dược phẩm phải kết nối đồng thời trụ sở điều hành, trung tâm dữ liệu dự phòng và nhiều điểm bán có quy mô không đồng nhất thông qua hạ tầng Internet công cộng.
+
+Mô hình triển khai bao gồm \textbf{7 phân khu chức năng} với tổng cộng \textbf{57 thiết bị} (24 thiết bị định tuyến/chuyển mạch, 5 máy chủ và 28 thiết bị đầu cuối đại diện) nối với nhau qua \textbf{64 liên kết vật lý}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Trụ sở chính (\texttt{HQ}, AS 65001):} Trung tâm điều hành và phòng máy chủ tập trung chứa hệ thống hoạch định nguồn lực doanh nghiệp (ERP), dịch vụ định danh, quản trị tập trung (AAA, NTP, Syslog, SNMP) và vùng đệm dịch vụ công khai (\texttt{DMZ}) phục vụ cổng thương mại điện tử đặt thuốc \texttt{shop.pharma.vn}.
+  \item \textbf{Trung tâm dự phòng thảm họa (\texttt{DR}, AS 65002):} Hạ tầng colocation dự phòng vận hành máy chủ bản sao \texttt{DR-SRV}, duy trì kết nối liên trung tâm dữ liệu kép (\textit{Dual-DCI}) về \texttt{HQ} và sẵn sàng tiếp quản toàn bộ chi nhánh khi trụ sở chính gặp sự cố nghiêm trọng.
+  \item \textbf{Bốn chi nhánh đại diện (\texttt{BR1}--\texttt{BR4}):} Phản ánh đầy đủ các phân hạng thực tế của chuỗi bán lẻ, gồm chi nhánh lớn dạng Flagship (\texttt{BR1} -- hạng L) có dự phòng kép toàn diện, chi nhánh tiêu chuẩn (\texttt{BR2} -- hạng M), cửa hàng quy mô nhỏ tối ưu chi phí đầu tư (\texttt{BR3} -- hạng S), và chi nhánh lai ghép sau mua bán -- sáp nhập M\&A (\texttt{BR4}) nơi quầy bán lẻ mới cùng tồn tại với kho dược phẩm và kho lạnh kế thừa hạ tầng cũ.
+  \item \textbf{Hệ sinh thái Internet đa nhà mạng:} Hai nhà cung cấp dịch vụ Internet độc lập (\texttt{ISP-A} thuộc AS 100 và \texttt{ISP-B} thuộc AS 200) trao đổi định tuyến qua giao thức biên eBGP, kết hợp máy chủ công cộng \texttt{INET-SRV} (\texttt{8.8.8.8}) đóng vai trò phân giải tên miền công khai và kiểm thử kết nối liên thông.
+\end{itemize}
+
+Về mặt học thuật, không có chuỗi nhà thuốc thương mại nào công khai sơ đồ mạng nội bộ, bảng quy hoạch địa chỉ IP hay cấu hình thiết bị định tuyến ra Internet vì lý do an toàn thông tin và bảo mật dữ liệu thanh toán. Do đó, nhóm thiết kế không giả định tùy tiện mà tổng hợp kiến trúc theo phương pháp luận \textit{Top-Down Network Design} từ bốn nhóm nguồn chính thống công khai: thực tiễn vận hành của các chuỗi nhà thuốc quy mô lớn (phân tầng cửa hàng, liên thông ERP, giám sát kho lạnh 24/7 và sáp nhập kho cũ), bộ tài liệu chuẩn công nghiệp \textit{Cisco Validated Designs} (Enterprise Campus 3.0, Collapsed Core, Cisco SAFE, Unified Branch S/M/L), hành lang pháp lý ngành dược cùng các chuẩn an ninh quốc tế, và hệ thống chuẩn giao thức mở IETF RFC / IEEE.
+
+\section{Các bài toán thực tiễn cần giải quyết}
+\label{sec:bai-toan-thuc-tien}
+
+Khi vận hành một chuỗi nhà thuốc đa điểm trên cùng một mặt bằng truyền dẫn, hạ tầng mạng phải xử lý đồng thời nhiều luồng dữ liệu có yêu cầu kỹ thuật trái ngược nhau. Thiết kế trong đồ án giải quyết trực tiếp sáu nhóm vấn đề thực tiễn sau:
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Tuân thủ pháp lý ngành Dược (GPP và GSP):} Theo Thông tư 02/2018/TT-BYT về Thực hành tốt cơ sở bán lẻ thuốc (GPP), mọi điểm bán phải vận hành phần mềm quản lý và liên thông dữ liệu xuất -- nhập -- tồn cùng đơn thuốc với Cơ sở dữ liệu Dược Quốc gia theo thời gian thực. Bên cạnh đó, Thông tư 36/2018/TT-BYT (GSP) và khuyến nghị WHO TRS 961 Annex 9 yêu cầu các kho lạnh bảo quản vắc-xin, sinh phẩm trong dải $+2^\circ\text{C}$ đến $+8^\circ\text{C}$ phải trang bị cảm biến ghi nhận và cảnh báo nhiệt độ liên tục 24/7, bảo toàn tính toàn vẹn nhật ký cho hoạt động thanh tra.
+  \item \textbf{An toàn thanh toán và phân vùng bảo mật đa lớp:} Hệ thống máy tính tiền (\texttt{POS}) tại quầy thực hiện giao dịch thẻ phải tuân thủ chuẩn PCI-DSS v4.0, bắt buộc tách biệt vùng dữ liệu thẻ khỏi mạng văn phòng và Wi-Fi khách hàng. Đồng thời, chuẩn NIST SP 800-41 Rev.~1 đòi hỏi cô lập máy chủ Web đặt thuốc công khai trong vùng \texttt{DMZ}, còn NIST SP 800-82 Rev.~3 yêu cầu cách ly nhóm thiết bị vận hành nhúng (cảm biến kho lạnh, IoT, camera an ninh, Kiosk sảnh) khỏi hệ thống máy chủ lõi.
+  \item \textbf{Triệt tiêu điểm lỗi đơn (Zero-SPOF) và duy trì bán hàng liên tục:} Đứt cáp quang một nhà mạng, hỏng thiết bị biên hay mất điện tại trụ sở chính đều có thể làm tê liệt giao dịch thu ngân và gián đoạn cảnh báo kho lạnh. Hạ tầng cần dự phòng đồng bộ từ đường truyền hai nhà mạng, đa điểm tập trung VPN, chuyển mạch lõi đến dịch vụ cấp phát địa chỉ IP dự phòng và khả năng bán hàng ngoại tuyến tại cửa hàng nhỏ.
+  \item \textbf{Khả năng mở rộng nhanh lên 64 chi nhánh:} Chuỗi bán lẻ mở mới điểm bán liên tục đòi hỏi quy hoạch địa chỉ IP và kiến trúc định tuyến có tính quy luật toán học. Việc mở rộng không được làm phình bảng định tuyến vùng trục và phải ngăn chặn triệt để các lỗi định tuyến kinh điển như \textit{Blackhole} (hút lưu lượng vào lỗ đen khi tóm tắt sai) hoặc \textit{Spoke-Transit} (biến đường truyền cửa hàng nhỏ thành cầu trung chuyển cho chi nhánh khác).
+  \item \textbf{Kế thừa hạ tầng cũ sau sáp nhập (M\&A):} Khi doanh nghiệp sáp nhập các kho dược phẩm hiện hữu, các thiết bị cũ như router \texttt{Cisco 1941}, switch \texttt{Catalyst 2950-24} chạy \texttt{802.1D PVST}, địa chỉ tĩnh \texttt{192.168.40.0/23} và định tuyến \texttt{RIPv2} vẫn đang hoạt động ổn định. Bài toán đặt ra là tích hợp thông suốt hai chiều vào hệ thống mới với chi phí thay thế phần cứng bằng 0 VNĐ mà không làm giáng cấp tốc độ hội tụ của hạ tầng hiện đại.
+  \item \textbf{Điểm nghẽn mặt phẳng dữ liệu WAN (Data Plane) ngoài tầm quan sát của Packet Tracer:} Trên đường truyền WAN thương mại băng thông hẹp (10--20~Mbps) chạy đường hầm mã hóa GRE/IPsec, lưu lượng camera hoặc Wi-Fi khách có thể làm đầy hàng đợi bộ đệm gây trễ hàng trăm mili-giây (\textit{Bufferbloat}), làm vỡ tiếng thoại IP và chậm giao dịch POS. Ngoài ra, đường truyền dự phòng 4G/ISP phụ thường xuyên phát sinh mất gói ngẫu nhiên hoặc mất gói theo cụm khiến TCP truyền thống sụp đổ thông lượng, còn sự cố suy hao ngầm (\textit{Silent Brownout}) làm giao thức định tuyến OSPF giữ nguyên tuyến lỗi. Các hiện tượng vật lý này không thể đo đạc bằng Cisco Packet Tracer.
+\end{enumerate}
+
+\section{Mục tiêu cụ thể và Yêu cầu hệ thống}
+\label{sec:muc-tieu-yeu-cau}
+
+Mục tiêu của đồ án là xây dựng một bản thiết kế mạng doanh nghiệp khả thi về mặt kỹ thuật, tối ưu theo quy mô từng chi nhánh và được kiểm chứng định lượng ở cả hai tầng điều khiển và truyền tải dữ liệu. Các yêu cầu hệ thống được chuẩn hóa thành hai nhóm chức năng và phi chức năng như trình bày trong Bảng~\ref{tab:yeu-cau-he-thong}.
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp các yêu cầu chức năng và phi chức năng của hệ thống mạng chuỗi nhà thuốc}
+\label{tab:yeu-cau-he-thong}
+\small
+\begin{tabularx}{\textwidth}{>{\bfseries}p{3.4cm} X}
+\toprule
+Nhóm yêu cầu & Đặc tả kỹ thuật và tiêu chí đánh giá \\
+\midrule
+\multicolumn{2}{l}{\textit{\textbf{A. Yêu cầu chức năng (Functional Requirements)}}} \\
+\addlinespace[3pt]
+Phân vùng nghiệp vụ & Chuẩn hóa 9 VLAN tại mỗi chi nhánh (\texttt{POS}, \texttt{IOT}, \texttt{COLD}, \texttt{KIOSK}, \texttt{OFFICE}, \texttt{VOIP}, \texttt{GUEST}, \texttt{CAM}, \texttt{MGMT}) và tách riêng \texttt{DMZ}/\texttt{SERVER} tại HQ. \\
+Kết nối liên site \& Internet & Mọi chi nhánh kết nối về HQ/DR qua đường hầm mã hóa GRE over IPsec trên nền hai ISP độc lập; triển khai Local DIA cho \texttt{GUEST}/\texttt{OFFICE} và công bố Web \texttt{shop.pharma.vn} tại DMZ kèm Split-Horizon DNS. \\
+Tích hợp kế thừa \& IPv6 & Liên thông 2 chiều phân khu kho cũ \texttt{BR4} (\texttt{RIPv2}, \texttt{192.168.40.0/23}) với mạng \texttt{OSPF} mới; triển khai song song Dual-Stack IPv6 (\texttt{2001:DB8:10::/48}) và \texttt{OSPFv3} tại lõi HQ. \\
+Quản trị tập trung FCAPS & Tập trung xác thực \texttt{AAA TACACS+}, đồng bộ thời gian \texttt{NTPv4}, lưu vết \texttt{Syslog} và giám sát \texttt{SNMP} về \texttt{HQ-SRV2}; tắt Telnet, chỉ cho phép quản trị qua \texttt{SSHv2}. \\
+\midrule
+\multicolumn{2}{l}{\textit{\textbf{B. Yêu cầu phi chức năng (Non-Functional Requirements)}}} \\
+\addlinespace[3pt]
+Độ sẵn sàng \& chịu lỗi & Độ sẵn sàng dịch vụ cốt lõi đạt $\ge 99{,}95\%$ (HQ, hạng L) và $\ge 99{,}9\%$ (hạng M, S). Chuyển mạch dự phòng WAN OSPF $\le 10\text{ s}$ (hello 3s/dead 9s), chuyển mạch Gateway HSRP và L2 Rapid-PVST+ dưới vài giây; bán hàng offline được bằng Local DHCP tại nhánh nhỏ. \\
+Khả năng mở rộng & Quy hoạch không gian địa chỉ \texttt{10.100.0.0/16} theo khối \texttt{/22} hỗ trợ mở rộng mượt lên tối thiểu \textbf{64 chi nhánh}; tách mỗi chi nhánh một OSPF Area độc lập chống Blackhole và Spoke-Transit. \\
+Hiệu năng \& QoS & Độ trễ thoại VoIP một chiều $\le 150\text{ ms}$, Jitter $\le 30\text{ ms}$, mất gói $< 1\%$ (ITU-T G.114); ưu tiên băng thông VoIP (20\% LLQ) và POS/COLD (35\%); kẹp \texttt{MTU 1400 / MSS 1360} tránh phân mảnh IPv4 qua đường hầm. \\
+Bảo mật chiều sâu & Áp dụng 4 lớp bảo vệ: L2 (\texttt{DHCP Snooping}, \texttt{DAI}, \texttt{Port-Security}, \texttt{BPDU Guard}), L3 (5 bộ ACL cô lập vùng), WAN (IPsec AES-256/SHA/DH5), và Management Plane (\texttt{SSHv2} + \texttt{ACL-MGMT-VTY}). \\
+Chuẩn mở đa hãng & Toàn bộ hạ tầng xây mới sử dụng 100\% giao thức chuẩn mở IEEE/IETF (\texttt{802.1Q}, \texttt{LACP}, \texttt{RSTP}, \texttt{OSPF}, \texttt{eBGP}, \texttt{GRE/IPsec}), không phụ thuộc giao thức độc quyền như EIGRP hay VTP. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Chiến lược mô phỏng bổ trợ kép và bố cục báo cáo}
+\label{sec:chien-luoc-mo-phong}
+
+Không có một công cụ mô phỏng đơn lẻ nào đáp ứng trọn vẹn cả độ chi tiết cấu hình thiết bị lẫn độ chính xác vật lý ở tầng gói tin. Vì vậy, đồ án áp dụng chiến lược mô phỏng bổ trợ kép gồm hai nền tảng:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Cisco Packet Tracer 9.0.0 (Mặt phẳng điều khiển và Bảo mật):} Dựng toàn cảnh 57 thiết bị và 64 liên kết nhằm kiểm chứng trực tiếp tập lệnh Cisco IOS CLI, chuyển mạch L2/L3, định tuyến đa giao thức (\texttt{eBGP}, \texttt{OSPF Multi-Area}, \texttt{OSPFv3}, \texttt{RIPv2}), mã hóa GRE over IPsec, chuyển mạch dự phòng HSRP/LACP và chính sách ACL/AAA qua 12 kịch bản kiểm thử (\texttt{T1}--\texttt{T12}).
+  \item \textbf{Trình mô phỏng \texttt{ns-3} viết bằng C++17 (Mặt phẳng dữ liệu WAN):} Trích xuất đường cổ chai WAN trọng yếu thành mô hình \textit{Digital Twin} gồm 10 vai trò (11 nút) để đo định lượng các hiện tượng mà Packet Tracer không thể hiện được, bao gồm \textit{Bufferbloat}, suy hao gói ngẫu nhiên/theo cụm, sự cố \textit{Blackout} và \textit{Silent Brownout}, từ đó đánh giá hai hướng cải tiến về quản lý hàng đợi chủ động (\texttt{FQ-CoDel}/\texttt{COBALT}) và kiểm soát tắc nghẽn giao vận (\texttt{TCP BBR} + \texttt{Packet Pacing} + \texttt{MSS 1360}).
+\end{itemize}
+
+Phần còn lại của báo cáo được tổ chức thành bốn chương: Chương~\ref{ch:kien-truc} trình bày chi tiết kiến trúc tổng thể, quy hoạch địa chỉ, định tuyến, dự phòng, bảo mật và QoS; Chương~3 trình bày kết quả triển khai và kiểm chứng 12 kịch bản trên Cisco Packet Tracer; Chương~4 phân tích thiết kế mô hình WAN và kết quả thực nghiệm định lượng trên \texttt{ns-3}; cuối cùng, Chương~\ref{ch:ket-luan} tổng kết kết quả đạt được, chỉ rõ các giới hạn nền tảng và đề xuất hướng phát triển tiếp theo.

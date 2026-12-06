@@ -1,0 +1,335 @@
+\chapter{Triển khai và Kiểm thử Mặt phẳng Điều khiển trên Cisco Packet Tracer}
+\label{ch:kiem_thu_cisco}
+
+Chương này trình bày quá trình triển khai toàn bộ hệ thống mạng chuỗi nhà thuốc gồm 57 thiết bị và 64 liên kết trên nền tảng Cisco Packet Tracer 9.0.0, đồng thời đánh giá hoạt động của mặt phẳng điều khiển (Control Plane) và lớp bảo mật thông qua 12 kịch bản kiểm thử từ \texttt{T1} đến \texttt{T12}. Mọi kết quả đều được đối chiếu trực tiếp từ tệp nhật ký kiểm thử tự động, tệp cấu hình thiết bị thực tế và ảnh chụp màn hình trong quá trình vận hành. Các giới hạn kỹ thuật của bản thân phần mềm mô phỏng cũng được tách bạch rõ ràng để làm cơ sở chuyển tiếp sang mô phỏng mặt phẳng dữ liệu trên \texttt{ns-3} ở Chương~\ref{ch:mo_phong_ns3}.
+
+\section{Triển khai mô hình và Tiền kiểm hệ thống}
+\label{sec:pt_deploy_preflight}
+
+\subsection{Chuẩn hóa cấu hình và các điểm hiệu chỉnh vận hành}
+Toàn bộ 57 thiết bị (9 bộ định tuyến Cisco 2911, 1 bộ định tuyến kế thừa Cisco 1941, 2 bộ chuyển mạch lõi Cisco 3650-24PS, các bộ chuyển mạch truy cập 2960/2950, cụm máy chủ trung tâm và thiết bị đầu cuối tại 7 phân khu) được dựng tự động bằng kịch bản triển khai thống nhất trên Cisco Packet Tracer 9.0.0. Trong quá trình rà soát liên thông thực tế giữa các phân khu, nhóm đã tích hợp trực tiếp 5 điểm hiệu chỉnh vận hành quan trọng cùng 4 điều chỉnh tương thích cú pháp CLI của Packet Tracer 9.0.0:
+
+\begin{enumerate}
+    \item \textbf{Tin cậy cổng DHCP trên \texttt{SRV-SW}:} Bật \texttt{ip dhcp snooping trust} trên cổng \texttt{FastEthernet0/1} nối tới máy chủ \texttt{HQ-SRV1} (\texttt{10.10.20.10}) để gói \texttt{DHCPOFFER/DHCPACK} không bị cơ chế DHCP Snooping chặn lại tại lớp truy cập máy chủ.
+    \item \textbf{Chuẩn hóa đấu nối VLAN tại chi nhánh kế thừa \texttt{BR4-SW}:} Đưa máy trạm văn phòng \texttt{BR4-OFF1} về đúng cổng \texttt{Fa0/11} (\texttt{VLAN 40 OFFICE}) và điểm phát Wi-Fi khách \texttt{BR4-AP-GUEST} về cổng \texttt{Fa0/15} (\texttt{VLAN 60 GUEST}), sau đó đặt lại trạng thái \texttt{port-security} trên các cổng liên quan.
+    \item \textbf{Bổ sung tuyến hồi đáp quản trị cho \texttt{BR4-LEG-R}:} Quảng bá dải chuyển tiếp \texttt{192.168.49.0/30} vào \texttt{OSPF Area 14} trên \texttt{BR4-GW} để các máy chủ tại HQ/DR có đường định tuyến quay về bộ định tuyến kế thừa phục vụ xác thực TACACS+, đồng bộ NTP và ghi nhật ký Syslog.
+    \item \textbf{Thu hẹp bộ lọc QoS \texttt{ACL-QOS-POS-COLD} trên cả 9 bộ định tuyến 2911:} Giới hạn danh sách truy cập xuống đúng 6 dòng cho 2 chiều lưu lượng tới 3 máy chủ nghiệp vụ (\texttt{10.10.20.10}, \texttt{10.10.20.11}, \texttt{10.11.20.10}), ngăn lưu lượng Camera (\texttt{VLAN 70}) và Guest (\texttt{VLAN 60}) lọt vào hàng đợi ưu tiên 35\% băng thông dành riêng cho POS và giám sát kho lạnh.
+    \item \textbf{Đồng bộ DNS dự phòng và cơ sở dữ liệu AAA:} Bổ sung đầy đủ bản ghi \texttt{moh.gov.vn} và \texttt{syslog.pharma.vn} trên \texttt{DR-SRV}, đồng thời khai báo đủ 49 máy khách TACACS+ trên \texttt{HQ-SRV2} (bao gồm 4 địa chỉ quản trị của \texttt{BR1} và \texttt{BR2}).
+\end{enumerate}
+
+Song song với 5 hạng mục trên, cấu hình CLI được điều chỉnh để phù hợp với đặc thù của Packet Tracer 9.0.0: thay lệnh \texttt{passive-interface default} bằng khai báo tường minh trên từng cổng LAN/WAN nhằm mở khóa OSPF qua toàn bộ 14 đường hầm GRE; đặt \texttt{ip ospf cost 50} trên liên kết lõi của \texttt{EDGE2} để bảo đảm thứ tự ưu tiên Hub 1 (\texttt{EDGE1}) $>$ Hub 2 (\texttt{EDGE2}) $>$ Hub 3 (\texttt{DR-R}); sử dụng cú pháp \texttt{redistribute rip metric 20 subnets} trên \texttt{BR4-GW}; và chuẩn hóa lớp lưu lượng thoại \texttt{CM-VOIP} chỉ khớp trường \texttt{match ip dscp ef}. Kết quả áp dụng các hạng mục hiệu chỉnh được ghi nhận trong Hình~\ref{fig:pt_patch}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-PATCH_Ket_qua_va_5_hotfix.png}
+    \caption{Kết quả áp dụng và xác nhận 5 điểm hiệu chỉnh vận hành trên mô hình Cisco Packet Tracer.}
+    \label{fig:pt_patch}
+\end{figure}
+
+\subsection{Tiền kiểm hội tụ định tuyến và dịch vụ nền}
+Trước khi kích hoạt chuỗi 12 kịch bản kiểm thử sự cố, hệ thống trải qua bước tiền kiểm (\texttt{PRE}) để xác nhận mặt phẳng điều khiển đã hội tụ hoàn chỉnh ở trạng thái bình thường. Các bộ định tuyến biên và lõi đều thiết lập đầy đủ quan hệ hàng xóm OSPF, phiên eBGP với hai nhà mạng độc lập ở trạng thái \texttt{Established}, phân phối tuyến RIPv2 tại \texttt{BR4} hoạt động hai chiều và máy chủ \texttt{HQ-SRV2} sẵn sàng cung cấp AAA/NTP/Syslog (Hình~\ref{fig:pt_preflight}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-PRE_BGP_OSPF_AAA_San_sang.png}
+    \caption{Trạng thái tiền kiểm sẵn sàng của các tiến trình eBGP, OSPF đa vùng và dịch vụ AAA tại HQ.}
+    \label{fig:pt_preflight}
+\end{figure}
+
+Đoạn trích nhật ký tự động dưới đây (Listing~\ref{lst:pt_preflight_log}) phản ánh đúng thông số đo được ở bước tiền kiểm. Toàn bộ 7/7 hàng xóm OSPF trên \texttt{EDGE1}, 7/7 trên \texttt{EDGE2} và 2/2 đường hầm DCI trên \texttt{DR-R} (\texttt{Tunnel10} và \texttt{Tunnel20}) đều đạt trạng thái \texttt{FULL}; tiến trình eBGP trên \texttt{EDGE1} thuộc AS \texttt{65001} quản lý 4 mục mạng định tuyến công cộng. Riêng hạng mục cấp phát DHCP ghi nhận mức cảnh báo (\texttt{WARN}) với tỉ lệ 13/18 đầu cuối vì 5 thiết bị \texttt{TabletPC-PT} không dây yêu cầu thao tác kéo thả thủ công trên giao diện đồ họa của Packet Tracer thay vì tạo hoàn toàn bằng mã kịch bản.
+
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, breaklines=true, frame=single, caption={Trích xuất nhật ký tiền kiểm (PRE) từ báo cáo kiểm thử tự động trên Packet Tracer 9.0.0.}, label={lst:pt_preflight_log}]
+PRE [WARN] Tien kiem (OSPF/eBGP/RIPv2/18 DHCP): OSPF FULL EDGE1=7/7 EDGE2=7/7
+    DR-R=2/2(DCI) | BR4 RIP=true | DHCP=13/18 | Loi IP: HQ-GUEST-TAB=N/A,
+    BR1-GUEST-TAB=N/A, BR2-GUEST-TAB=N/A, BR3-GUEST-TAB=N/A, BR4-GUEST-TAB=N/A
+[Verify-12T] [PRE] EDGE1 BGP: show ip bgp summary | BGP router identifier 10.255.0.1,
+    local AS number 65001 | BGP table version is 5, main routing table version 6 |
+    4 network entries using 528 bytes of memory
+[Verify-12T] [PRE] DR-R OSPF: show ip ospf neighbor |
+    10.255.0.1 0 FULL/ - 00:00:31 172.16.100.1 Tunnel10 |
+    10.255.0.2 0 FULL/ - 00:00:31 172.16.100.5 Tunnel20
+\end{lstlisting}
+
+\section{Tổng hợp kết quả kiểm thử 12 kịch bản (\texttt{T1}--\texttt{T12})}
+\label{sec:pt_summary}
+
+Để tránh sai lệch trạng thái khi thực hiện nhiều sự cố nối tiếp, sau mỗi kịch bản kiểm thử các giao diện hoặc nguồn thiết bị đều được khôi phục về trạng thái chuẩn và chờ hội tụ lại hoàn toàn. Kết quả chạy bộ kiểm thử tự động ghi nhận tổng cộng \textbf{10 mục đạt (\texttt{PASS}), 3 mục cảnh báo (\texttt{WARN}) và 0 mục lỗi (\texttt{FAIL})} (tính cả bước tiền kiểm \texttt{PRE} và 12 kịch bản \texttt{T1}--\texttt{T12}). Bảng~\ref{tab:pt_summary_t1_t12} tóm tắt toàn bộ kết quả nghiệm thu theo từng kịch bản.
+
+\begin{table}[H]
+    \centering
+    \caption{Tổng hợp kết quả kiểm thử mặt phẳng điều khiển và bảo mật trên Cisco Packet Tracer 9.0.0.}
+    \label{tab:pt_summary_t1_t12}
+    \footnotesize
+    \begin{tabular}{@{}clcp{6.4cm}@{}}
+        \toprule
+        \textbf{Mã} & \textbf{Kịch bản kiểm thử} & \textbf{Kết quả} & \textbf{Tóm tắt minh chứng và ghi chú kỹ thuật} \\
+        \midrule
+        \texttt{PRE} & Tiền kiểm hệ thống & \texttt{WARN} & OSPF \texttt{FULL} (\texttt{EDGE1/2}: 7/7, \texttt{DR-R}: 2/2); eBGP AS 65001; RIPv2 \texttt{BR4} bật; DHCP 13/18 (5 \texttt{TabletPC-PT} cần đặt thủ công). \\
+        \texttt{T1} & Đứt WAN chính \texttt{BR3-R} & \texttt{PASS} & \texttt{Tunnel1} ngắt, \texttt{Tunnel2} lên; định tuyến mặc định chuyển qua \texttt{EDGE2} (\texttt{172.16.2.9}), không vòng qua DR. \\
+        \texttt{T2} & Hỏng Hub 1 (\texttt{EDGE1}) & \texttt{PASS} & \texttt{EDGE2} tiếp quản toàn bộ chi nhánh và cổng Public DMZ (\texttt{45.120.88.10}) qua eBGP \texttt{ISP-B}. \\
+        \texttt{T3} & Hỏng Switch lõi \texttt{CORE1} & \texttt{PASS} & \texttt{CORE2} chuyển \texttt{Active} đủ 8/8 nhóm HSRP; IPv4 nội bộ và Internet thông suốt (IPv6 tạm gián đoạn do cổng tĩnh \texttt{::2}). \\
+        \texttt{T4} & Đứt WAN Active \texttt{BR1-R1} & \texttt{PASS} & HSRP Tracking hạ độ ưu tiên \texttt{105 -> 95}; \texttt{BR1-R2} chiếm quyền \texttt{Active} đồng bộ 9/9 VLAN. \\
+        \texttt{T5} & Hỏng Access \texttt{BR1-SW1} & \texttt{PASS} & Nhánh gắn trên \texttt{BR1-SW2} vẫn truy cập ERP và Internet qua \texttt{BR1-R2}; dự phòng bó LACP \texttt{Po1}. \\
+        \texttt{T6} & Mất cả 2 WAN \texttt{BR3-R} & \texttt{PASS} & \texttt{BR3} chuyển chế độ bán hàng Offline; DHCP cục bộ cấp IP và duy trì liên lạc cổng \texttt{10.100.8.1}. \\
+        \texttt{T7} & Sập toàn bộ Site HQ & \texttt{PASS} & Cả 4 chi nhánh định tuyến qua \texttt{Tunnel3} sang Hub 3 \texttt{DR-R} và truy cập \texttt{DR-SRV} (\texttt{10.11.20.10}). \\
+        \texttt{T8} & Kế thừa \texttt{BR4} (RIPv2--OSPF) & \texttt{PASS} & Trao đổi tuyến hai chiều \texttt{.40/24}, \texttt{.41/24} và \texttt{.49/30}; máy cũ liên lạc thông suốt với HQ, DR và Internet. \\
+        \texttt{T9} & Chống Blackhole \& Spoke-Transit & \texttt{PASS} & Tự động rút tuyến \texttt{/22} của \texttt{BR1}, không vòng qua \texttt{BR3-R}. Kiểm thử thủ công bị lặp 30 hop do PT 9.0.0 thiếu GRE keepalive. \\
+        \texttt{T10} & Bảo mật phân vùng \& Split-DNS & \texttt{WARN} & ACL cô lập POS/COLD/DMZ, Split-DNS và sửa dây \texttt{BR4} đều đạt; cảnh báo chỉ do thiếu 5 \texttt{TabletPC-PT} trên sơ đồ tự động. \\
+        \texttt{T11} & Dual-Stack IPv6 \& OSPFv3 & \texttt{PASS} & \texttt{CORE1--CORE2} thiết lập \texttt{OSPFv3 FULL}; \texttt{HQ-ADMIN-PC} ping IPv6 tới \texttt{HQ-SRV1} và \texttt{CORE2 Lo0}. \\
+        \texttt{T12} & FCAPS, Bảo mật L2, VoIP \& QoS & \texttt{WARN} & SSHv2/TACACS+, DHCP Snooping/DAI và \texttt{ACL-QOS-POS-COLD} 6 dòng đều đạt; \texttt{IP Phone 7960} báo \texttt{0.0.0.0} do lỗi nền tảng PT 9.0.0. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\section{Kiểm thử nhóm Sẵn sàng cao và Chịu lỗi (\texttt{T1}--\texttt{T7})}
+\label{sec:pt_ha_tests}
+
+\subsection{Kịch bản \texttt{T1}: Đứt đường truyền WAN chính tại chi nhánh nhỏ (\texttt{BR3-R})}
+Khi quản trị viên thực hiện lệnh \texttt{shutdown} trên cổng \texttt{GigabitEthernet0/0} của \texttt{BR3-R} (kết nối \texttt{ISP-A}), đường hầm chính \texttt{Tunnel1} tới \texttt{EDGE1} ngắt sau thời gian chờ hội tụ OSPF mặc định trên giao diện đường hầm của Packet Tracer (\texttt{hello 10s / dead 40s}). Bảng định tuyến trên \texttt{BR3-R} lập tức chuyển tuyến mặc định \texttt{0.0.0.0/0} và tuyến về HQ sang \texttt{Tunnel2} qua địa chỉ chặng kế tiếp \texttt{172.16.2.9} (\texttt{EDGE2}). Do chi phí OSPF tới Hub 2 thấp hơn Hub 3 (\texttt{DR-R} có \texttt{cost 200}), lưu lượng từ \texttt{BR3-OFF1} và \texttt{BR3-POS1} về máy chủ ERP (\texttt{10.10.20.10}) đi thẳng qua \texttt{EDGE2} mà không đi vòng sang trung tâm dự phòng DR (Hình~\ref{fig:pt_t01}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T01_BR3_Failover_EDGE2.png}
+    \caption{Minh chứng kịch bản \texttt{T1}: \texttt{BR3-R} chuyển hướng lưu lượng sang Hub 2 \texttt{EDGE2} qua \texttt{Tunnel2}.}
+    \label{fig:pt_t01}
+\end{figure}
+
+\subsection{Kịch bản \texttt{T2}: Hỏng bộ định tuyến biên Hub 1 (\texttt{EDGE1})}
+Để kiểm chứng kiến trúc Dual-Hub tại trụ sở chính, nguồn điện của \texttt{EDGE1} được tắt hoàn toàn. Ngay sau khi OSPF và eBGP hội tụ lại, \texttt{EDGE2} tự động tiếp quản cả hai vai trò: kết nối các đường hầm WAN từ hệ thống chi nhánh về mạng lõi HQ và duy trì quảng bá dải địa chỉ công cộng \texttt{45.120.88.0/28} ra Internet thông qua \texttt{ISP-B}. Kiểm tra thực tế cho thấy máy trạm tại trụ sở (\texttt{HQ-OFF-PC1}) vẫn truy cập \texttt{8.8.8.8}, máy trạm chi nhánh (\texttt{BR1-OFF1}) tiếp tục kết nối ERP, và máy chủ ngoài Internet (\texttt{INET-SRV}) mở thành công cổng thương mại điện tử \texttt{http://45.120.88.10} thông qua bản dịch NAT tĩnh \texttt{45.120.88.10 <-> 10.10.15.10} trên \texttt{EDGE2} (Hình~\ref{fig:pt_t02}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T02_EDGE1_Down_Web_DMZ.png}
+    \caption{Minh chứng kịch bản \texttt{T2}: \texttt{EDGE2} tiếp quản Dual-Hub và dịch vụ Public DMZ khi \texttt{EDGE1} mất nguồn.}
+    \label{fig:pt_t02}
+\end{figure}
+
+\subsection{Kịch bản \texttt{T3}: Hỏng bộ chuyển mạch lõi \texttt{CORE1} tại HQ}
+Khi tắt nguồn \texttt{CORE1}, toàn bộ 8 nhóm HSRP tương ứng với 8 phân khu VLAN tại trụ sở (\texttt{Vlan 15, 20, 30, 40, 50, 60, 70, 99}) trên \texttt{CORE2} đều chuyển sang trạng thái \texttt{Active} với địa chỉ cổng ảo \texttt{.1} không đổi. Nhật ký kiểm thử tự động xác nhận \texttt{CORE2 Active groups=8/8}, đồng thời các máy trạm \texttt{HQ-OFF-PC1} và \texttt{HQ-IOT-GW} tiếp tục giao tiếp với ERP \texttt{10.10.20.10} và Internet \texttt{8.8.8.8} qua liên kết dự phòng \texttt{Gi0/2} từ cụm Switch truy cập (Hình~\ref{fig:pt_t03}). Một điểm kỹ thuật được ghi nhận trung thực là lưu lượng IPv6 từ \texttt{HQ-ADMIN-PC} tạm gián đoạn trong lúc \texttt{CORE1} tắt do cổng mặc định IPv6 (\texttt{2001:DB8:10::2}) được cấu hình tĩnh về \texttt{CORE1} để tương thích với giới hạn không hỗ trợ HSRP cho IPv6 trên nền tảng Packet Tracer.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T03_CORE1_Down_HSRP_8VLAN.png}
+    \caption{Minh chứng kịch bản \texttt{T3}: \texttt{CORE2} tiếp quản toàn bộ 8 nhóm HSRP khi \texttt{CORE1} gặp sự cố.}
+    \label{fig:pt_t03}
+\end{figure}
+
+\subsection{Kịch bản \texttt{T4}: Đứt đường WAN trên bộ định tuyến Active chi nhánh lớn (\texttt{BR1-R1})}
+Tại chi nhánh Flagship \texttt{BR1}, cơ chế HSRP Interface Tracking được cấu hình đồng bộ trên cả 9 giao diện con của \texttt{BR1-R1} để giám sát trạng thái đường truyền \texttt{GigabitEthernet0/0} hướng ra \texttt{ISP-A} (Listing~\ref{lst:br1_hsrp_track}).
+
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, breaklines=true, frame=single, caption={Trích cấu hình HSRP Interface Tracking trên \texttt{BR1-R1} cho phân khu POS và OFFICE.}, label={lst:br1_hsrp_track}]
+interface GigabitEthernet0/1.10
+ description VLAN-10-POS
+ encapsulation dot1Q 10
+ ip address 10.100.0.2 255.255.255.192
+ ip helper-address 10.10.20.10
+ ip helper-address 10.11.20.10
+ ip access-group ACL-POS-ISOLATE in
+ standby 10 ip 10.100.0.1
+ standby 10 priority 105
+ standby 10 preempt
+ standby 10 track GigabitEthernet0/0
+\end{lstlisting}
+
+Khi giả lập đứt cáp WAN trên \texttt{BR1-R1} (\texttt{shutdown Gi0/0}), độ ưu tiên HSRP trên \texttt{BR1-R1} tự động giảm 10 đơn vị từ \texttt{105} xuống \texttt{95} (thấp hơn mức \texttt{100} của \texttt{BR1-R2}). Nhờ tham số \texttt{preempt}, \texttt{BR1-R2} lập tức chiếm quyền \texttt{Active} cho đủ 9/9 VLAN (\texttt{10, 30, 31, 40, 50, 60, 70, 80, 99}). Lệnh kiểm tra đường đi từ \texttt{BR1-POS1} xác nhận gói tin rẽ qua \texttt{BR1-R2} (\texttt{10.100.0.3}) tới \texttt{EDGE2} (\texttt{172.16.2.1}) về máy chủ ERP, trong khi \texttt{BR1-OFF1} vẫn ra Internet bình thường qua đường DIA của \texttt{BR1-R2} (Hình~\ref{fig:pt_t04}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T04_BR1_HSRP_Track_95.png}
+    \caption{Minh chứng kịch bản \texttt{T4}: HSRP Interface Tracking hạ độ ưu tiên \texttt{BR1-R1} xuống 95 và chuyển quyền \texttt{Active} 9/9 VLAN sang \texttt{BR1-R2}.}
+    \label{fig:pt_t04}
+\end{figure}
+
+\subsection{Kịch bản \texttt{T5}: Hỏng bộ chuyển mạch truy cập \texttt{BR1-SW1} và dự phòng LACP}
+Chi nhánh \texttt{BR1} sử dụng cặp bộ chuyển mạch truy cập \texttt{BR1-SW1} và \texttt{BR1-SW2} liên kết bằng bó gộp cổng LACP \texttt{Port-channel1} (\texttt{Fa0/23--24}). Khi tắt nguồn \texttt{BR1-SW1} (hoặc ngắt một liên kết vật lý thành phần trong bó LACP), các thiết bị kết nối vào \texttt{BR1-SW2} như \texttt{BR1-OFF1} vẫn duy trì kết nối ổn định tới \texttt{10.10.20.10} và \texttt{8.8.8.8} thông qua đường lên của \texttt{BR1-R2} (Hình~\ref{fig:pt_t05}). Trong quá trình thử nghiệm, nhóm cũng xác định rõ một quy tắc vận hành: không được tắt toàn bộ \texttt{Port-channel1} trong khi cả hai Switch và cả hai Router vẫn đang bật nguồn, vì hành động đó sẽ chia đôi miền Layer 2, khiến \texttt{BR1-R1} và \texttt{BR1-R2} cùng lên trạng thái HSRP Active (hiện tượng Split-Brain) và gây rơi gói hồi đáp.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T05_BR1_SW1_Down_LACP.png}
+    \caption{Minh chứng kịch bản \texttt{T5}: Duy trì lưu lượng từ cụm \texttt{BR1-SW2} qua \texttt{BR1-R2} khi \texttt{BR1-SW1} gặp sự cố.}
+    \label{fig:pt_t05}
+\end{figure}
+
+\subsection{Kịch bản \texttt{T6}: Mất toàn bộ WAN tại chi nhánh nhỏ (\texttt{BR3} vận hành Offline)}
+Để đáp ứng yêu cầu bán hàng liên tục tại quầy thuốc ngay cả khi cả hai nhà mạng \texttt{ISP-A} và \texttt{ISP-B} cùng gián đoạn, \texttt{BR3-R} được cấu hình sẵn các dải DHCP cục bộ. Khi thực hiện tắt đồng thời hai cổng \texttt{Gi0/0} và \texttt{Gi0/1} trên \texttt{BR3-R}, máy trạm \texttt{BR3-POS1} sau khi giải phóng và xin cấp lại địa chỉ (\texttt{ipconfig /release} và \texttt{ipconfig /renew}) vẫn nhận được IP hợp lệ trong dải \texttt{10.100.8.11--62/26}, bảng \texttt{show ip dhcp binding} trên \texttt{BR3-R} ghi nhận cấp phát thành công và máy POS liên lạc ổn định tới cổng mặc định \texttt{10.100.8.1} (Hình~\ref{fig:pt_t06}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T06_BR3_Offline_Local_DHCP.png}
+    \caption{Minh chứng kịch bản \texttt{T6}: \texttt{BR3} vận hành ở chế độ Offline và cấp phát IP bằng DHCP cục bộ trên \texttt{BR3-R}.}
+    \label{fig:pt_t06}
+\end{figure}
+
+\subsection{Kịch bản \texttt{T7}: Thảm họa mất toàn bộ trụ sở HQ và tiếp quản từ trung tâm DR}
+Kịch bản \texttt{T7} mô phỏng tình huống nghiêm trọng nhất: tắt nguồn đồng thời toàn bộ 4 thiết bị biên và lõi tại HQ (\texttt{EDGE1}, \texttt{EDGE2}, \texttt{CORE1}, \texttt{CORE2}). Sau thời gian hội tụ OSPF, cả 4 chi nhánh (\texttt{BR1}, \texttt{BR2}, \texttt{BR3}, \texttt{BR4}) đều rút các tuyến đi qua Hub 1 và Hub 2, đồng thời định tuyến mạng máy chủ dự phòng \texttt{10.11.20.0/24} qua đường hầm \texttt{Tunnel3} hướng về Hub 3 \texttt{DR-R}.
+
+Kết quả kiểm chứng thực tế trên cả 4 chi nhánh đều đạt (\texttt{BR1=true}, \texttt{BR2=true}, \texttt{BR3=true}, \texttt{BR4=true}): các máy POS truy cập trực tiếp giao diện web dự phòng \texttt{http://10.11.20.10} (\textit{Pharma ERP DR Replica}); khi xin cấp mới địa chỉ trên \texttt{BR2-POS1}, máy chủ \texttt{DR-SRV} tự động cấp dải IP dự phòng tách biệt (\texttt{10.100.4.40--59/26}, tránh xung đột với nửa đầu dải do \texttt{HQ-SRV1} quản lý) kèm máy chủ DNS \texttt{10.11.20.10}, phân giải thành công các tên miền nghiệp vụ \texttt{dr-erp.pharma.vn}, \texttt{moh.gov.vn} và \texttt{syslog.pharma.vn}. Quá trình chuyển mạch và kiểm chứng dịch vụ tại DR được minh họa qua ba góc chụp trong Hình~\ref{fig:pt_t07}.
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T07_HQ_Disaster_DR_Takeover_1.png}
+        \caption{Tắt toàn bộ cụm HQ và hội tụ OSPF sang \texttt{DR-R}.}
+        \label{fig:pt_t07_1}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T07_HQ_Disaster_DR_Takeover_2.png}
+        \caption{Các chi nhánh truy cập \texttt{DR-SRV} (\texttt{10.11.20.10}).}
+        \label{fig:pt_t07_2}
+    \end{subfigure}
+    \vspace{0.4cm}
+    \begin{subfigure}[b]{0.82\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T07_HQ_Disaster_DR_Takeover_3.png}
+        \caption{Kiểm chứng cấp phát DHCP dự phòng và phân giải DNS trên \texttt{DR-SRV}.}
+        \label{fig:pt_t07_3}
+    \end{subfigure}
+    \caption{Minh chứng kịch bản \texttt{T7}: Hệ thống chuyển mạch toàn bộ 4 chi nhánh sang trung tâm dự phòng DR khi trụ sở HQ ngừng hoạt động.}
+    \label{fig:pt_t07}
+\end{figure}
+
+\section{Kiểm thử nhóm Kế thừa, Mở rộng và Chống vòng lặp (\texttt{T8}, \texttt{T9}, \texttt{T11})}
+\label{sec:pt_legacy_scale}
+
+\subsection{Kịch bản \texttt{T8}: Tích hợp hạ tầng kế thừa tại \texttt{BR4} (\texttt{RIPv2 <-> OSPF})}
+Chi nhánh \texttt{BR4} đại diện cho kho dược sáp nhập sau M\&A, nơi vẫn giữ lại thiết bị cũ (\texttt{BR4-LEG-R} Cisco 1941 và \texttt{BR4-LEG-SW} 2950 chạy RIPv2) nối vào mạng mới qua \texttt{VLAN 49} (\texttt{192.168.49.0/30}). Bộ định tuyến biên \texttt{BR4-GW} đóng vai trò ASBR thực hiện phân phối tuyến hai chiều giữa OSPF Area 14 và RIPv2 (Listing~\ref{lst:br4_redist}).
+
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, breaklines=true, frame=single, caption={Cấu hình phân phối tuyến hai chiều \texttt{RIPv2 <-> OSPF} trên \texttt{BR4-GW}.}, label={lst:br4_redist}]
+router ospf 1
+ router-id 10.255.4.1
+ network 10.255.4.1 0.0.0.0 area 14
+ network 172.16.1.12 0.0.0.3 area 14
+ network 172.16.2.12 0.0.0.3 area 14
+ network 172.16.3.12 0.0.0.3 area 14
+ network 10.100.12.0 0.0.3.255 area 14
+ network 192.168.49.0 0.0.0.3 area 14
+ redistribute rip metric 20 subnets
+ passive-interface GigabitEthernet0/2.49
+router rip
+ version 2
+ no auto-summary
+ network 192.168.49.0
+ redistribute ospf 1 metric 2
+ default-information originate
+\end{lstlisting}
+
+Kết quả kiểm thử xác nhận bảng định tuyến trên \texttt{CORE1} và \texttt{DR-R} học đầy đủ cả ba mạng \texttt{192.168.40.0/24} (\texttt{O E2}), \texttt{192.168.41.0/24} (\texttt{O E2}) và mạng chuyển tiếp \texttt{192.168.49.0/30} (\texttt{O IA}). Các máy trạm kế thừa \texttt{BR4-LEG-PC1} (\texttt{192.168.40.50}) và \texttt{BR4-LEG-COLD1} (\texttt{192.168.41.50}) giao tiếp hai chiều thông suốt với HQ (\texttt{10.10.20.10}), DR (\texttt{10.11.20.10}) và Internet (\texttt{8.8.8.8}), đồng thời quản trị viên từ \texttt{HQ-ADMIN-PC} truy cập ngược về vùng kế thừa thành công (Hình~\ref{fig:pt_t08}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T08_BR4_Legacy_RIP_OSPF.png}
+    \caption{Minh chứng kịch bản \texttt{T8}: Phân phối tuyến hai chiều \texttt{RIPv2 <-> OSPF} giữa vùng kế thừa \texttt{BR4} và mạng trục HQ/DR.}
+    \label{fig:pt_t08}
+\end{figure}
+
+\subsection{Kịch bản \texttt{T9}: Cô lập chi nhánh \texttt{BR1}, chống Blackhole và Spoke-Transit}
+Kịch bản \texttt{T9} kiểm tra nguyên lý tóm tắt tuyến \texttt{/22} theo từng vùng OSPF độc lập (\texttt{area 11 range 10.100.0.0/22} trên các ABR \texttt{EDGE1/EDGE2/DR-R}). Khi cô lập hoàn toàn chi nhánh \texttt{BR1} bằng cách tắt cổng WAN \texttt{Gi0/0} trên cả \texttt{BR1-R1} và \texttt{BR1-R2}, kết quả kiểm thử tự động đạt \texttt{PASS}: tuyến tóm tắt \texttt{10.100.0.0/22} của \texttt{BR1} được rút sạch khỏi bảng định tuyến lõi (\texttt{BR1 /22 withdrawn=true}), các chi nhánh còn lại (\texttt{BR2/BR3/BR4}) không bị ảnh hưởng và tuyệt đối không xảy ra hiện tượng bẻ lưu lượng đi vòng qua chi nhánh khác (Spoke-Transit qua \texttt{BR3-R}).
+
+Tuy nhiên, khi tiến hành kiểm tra thủ công bằng lệnh \texttt{tracert 10.100.0.10} từ \texttt{HQ-ADMIN-PC} (Hình~\ref{fig:pt_t09}), nhóm ghi nhận gói tin bị lặp qua lại giữa \texttt{CORE1} và \texttt{EDGE2} trong 30 chặng (TTL exceeded). Phân tích nguyên nhân cho thấy đây là \textbf{giới hạn nền tảng của Cisco Packet Tracer 9.0.0}: giao diện GRE Tunnel trên phần mềm này không hỗ trợ lệnh \texttt{keepalive}. Do đó, khi người vận hành chỉ \texttt{shutdown} cổng WAN ở đầu xa (\texttt{BR1-R2}), phía đầu gần \texttt{EDGE2} vẫn duy trì giao diện \texttt{Tunnel201} ở trạng thái \texttt{up/up}, khiến tiến trình tóm tắt tuyến trên ABR chỉ xả sạch hoàn toàn khi giao diện tunnel phía Hub được đặt lại hoặc phiên OSPF hết hạn đồng bộ. Trên thiết bị Cisco IOS thực tế có bật GRE keepalive (hoặc BFD), đường hầm sẽ chuyển sang \texttt{up/down} tức thì và loại bỏ triệt để hiện tượng lặp gói này.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T09_No_Blackhole_SpokeTransit.png}
+    \caption{Minh chứng kịch bản \texttt{T9}: Kiểm tra rút tuyến \texttt{/22} khi cô lập \texttt{BR1} và ghi nhận giới hạn thiếu GRE keepalive của Packet Tracer 9.0.0 khi chạy \texttt{tracert} thủ công.}
+    \label{fig:pt_t09}
+\end{figure}
+
+\subsection{Kịch bản \texttt{T11}: Dual-Stack IPv6 và định tuyến \texttt{OSPFv3} tại lõi HQ}
+Để bảo đảm khả năng mở rộng địa chỉ dài hạn, cặp chuyển mạch lõi \texttt{CORE1} và \texttt{CORE2} triển khai song song IPv4 và IPv6 trên dải \texttt{2001:DB8:10::/48} cùng giao thức định tuyến \texttt{OSPFv3}. Kết quả kiểm thử (Hình~\ref{fig:pt_t11}) xác nhận \texttt{CORE1} và \texttt{CORE2} thiết lập hàng xóm \texttt{OSPFv3} trạng thái \texttt{FULL} qua \texttt{Vlan99}, trao đổi tuyến Loopback \texttt{2001:DB8:10:255::11/128} và \texttt{::12/128}. Từ \texttt{HQ-ADMIN-PC} (\texttt{2001:DB8:10:40::100/64}), cả kết nối IPv6 tới \texttt{HQ-SRV1} (\texttt{2001:DB8:10:20::10}) và \texttt{CORE2 Loopback0} (\texttt{2001:DB8:10:255::12}) lẫn kết nối IPv4 đều thông suốt đồng thời.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T11_IPv6_OSPFv3_DualStack.png}
+    \caption{Minh chứng kịch bản \texttt{T11}: Hoạt động Dual-Stack IPv6 và quan hệ hàng xóm \texttt{OSPFv3 FULL} tại lõi HQ.}
+    \label{fig:pt_t11}
+\end{figure}
+
+\section{Kiểm thử Bảo mật Phân vùng, Quản trị FCAPS và QoS (\texttt{T10}, \texttt{T12})}
+\label{sec:pt_sec_fcaps}
+
+\subsection{Kịch bản \texttt{T10}: Cô lập phân vùng Zero-Trust, Split-Horizon DNS và sửa dây \texttt{BR4}}
+Kịch bản \texttt{T10} đánh giá đồng thời hiệu lực của các danh sách kiểm soát truy cập phân vùng (\texttt{ACL-POS-ISOLATE}, \texttt{ACL-COLD-ISOLATE}, \texttt{ACL-DMZ-ISOLATE}, \texttt{ACL-GUEST-ISOLATE}), cơ chế Split-Horizon DNS và kết quả hiệu chỉnh đấu nối tại \texttt{BR4-SW}. Như ghi nhận trong nhật ký tự động (Listing~\ref{lst:pt_t10_t12_log}) và Hình~\ref{fig:pt_t10}:
+\begin{itemize}
+    \item Máy bán hàng \texttt{POS} chỉ liên lạc được với máy chủ ERP/DR và cổng mặc định, bị chặn hoàn toàn ra Internet (\texttt{POS->ERP=true/NetBlock=true}).
+    \item Cảm biến kho lạnh \texttt{COLD} chỉ gửi dữ liệu về máy chủ giám sát \texttt{HQ-SRV2} (\texttt{10.10.20.11}) và \texttt{DR-SRV}, bị chặn truy cập trái phép sang máy chủ ERP \texttt{HQ-SRV1} (\texttt{Cold->SRV2=true/SRV1Block=true}).
+    \item Máy chủ vùng đệm \texttt{DMZ-WEB} (\texttt{10.10.15.10}) bị chặn mọi nỗ lực khởi tạo kết nối ngược vào mạng máy chủ nội bộ (\texttt{DMZ->ERPBlock=true}).
+    \item \textbf{Split-Horizon DNS} hoạt động đúng thiết kế: máy trạm nội bộ phân giải \texttt{shop.pharma.vn} ra IP nội bộ \texttt{10.10.15.10}, trong khi máy ngoài Internet (\texttt{INET-SRV}) phân giải ra IP công cộng \texttt{45.120.88.10}.
+    \item Máy trạm \texttt{BR4-OFF1} sau khi chuyển về cổng \texttt{Fa0/11} nhận đúng địa chỉ \texttt{VLAN 40} và kết nối ERP thành công (\texttt{BR4-OFF->ERP=true}).
+\end{itemize}
+
+Mức \texttt{WARN} của kịch bản \texttt{T10} trong báo cáo tự động (\texttt{BR4-Guest=N/A}) xuất phát duy nhất từ việc 5 thiết bị \texttt{TabletPC-PT} kết nối Wi-Fi Guest không thể tạo qua mã kịch bản của Packet Tracer mà cần người dùng kéo thả thủ công trên giao diện đồ họa khi kiểm tra sóng Wi-Fi.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T10_Security_SplitDNS_BR4.png}
+    \caption{Minh chứng kịch bản \texttt{T10}: Kiểm chứng cô lập ACL cho POS/COLD/DMZ, Split-Horizon DNS và kết nối \texttt{BR4-OFF1}.}
+    \label{fig:pt_t10}
+\end{figure}
+
+\subsection{Kịch bản \texttt{T12}: Quản trị tập trung FCAPS, Bảo mật Layer 2, VoIP và QoS}
+Kịch bản cuối cùng kiểm chứng các cơ chế vận hành và bảo vệ hạ tầng theo mô hình FCAPS. Cấu hình \texttt{ACL-QOS-POS-COLD} sau khi thu hẹp về đúng 6 dòng và ánh xạ vào chính sách \texttt{PM-WAN-QOS} trên cổng WAN của các bộ định tuyến 2911 được thể hiện tại Listing~\ref{lst:qos_6line}.
+
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, breaklines=true, frame=single, caption={Cấu hình \texttt{ACL-QOS-POS-COLD} (6 dòng) và chính sách \texttt{PM-WAN-QOS} trên các bộ định tuyến biên.}, label={lst:qos_6line}]
+ip access-list extended ACL-QOS-POS-COLD
+ permit ip any host 10.10.20.10
+ permit ip any host 10.10.20.11
+ permit ip any host 10.11.20.10
+ permit ip host 10.10.20.10 any
+ permit ip host 10.10.20.11 any
+ permit ip host 10.11.20.10 any
+class-map match-any CM-VOIP
+ match ip dscp ef
+class-map match-any CM-POS-COLD
+ match access-group name ACL-QOS-POS-COLD
+policy-map PM-WAN-QOS
+ class CM-VOIP
+  priority percent 20
+ class CM-POS-COLD
+  bandwidth percent 35
+ class class-default
+  bandwidth percent 45
+\end{lstlisting}
+
+Nhật ký kiểm thử (Listing~\ref{lst:pt_t10_t12_log}) và ảnh chụp thực tế (Hình~\ref{fig:pt_t12}) xác nhận toàn bộ ba trụ cột chính của \texttt{T12} đều đạt:
+\begin{itemize}
+    \item \textbf{Quản trị tập trung \texttt{AAA/SSHv2/NTP/Syslog}:} Đăng nhập SSHv2 bằng tài khoản \texttt{netadmin} xác thực qua TACACS+ (\texttt{HQ-SRV2}) thành công trên các bộ định tuyến (kể cả \texttt{BR4-LEG-R}); giao thức Telnet bị vô hiệu hóa (\texttt{transport input ssh}); cơ chế dự phòng tài khoản cục bộ (\texttt{local}) hoạt động khi mất kết nối máy chủ AAA.
+    \item \textbf{Bảo mật lớp truy cập Layer 2:} DHCP Snooping, Dynamic ARP Inspection (DAI) và Port-Security hoạt động đồng bộ trên các Switch truy cập (\texttt{L2(Snoop+DAI)=true}).
+    \item \textbf{Chính sách QoS:} Bộ lọc \texttt{ACL-QOS-POS-COLD} 6 dòng và \texttt{PM-WAN-QOS} được nạp chính xác trên các cổng WAN (\texttt{QoS(6-line ACL+PM)=true}).
+\end{itemize}
+
+\begin{lstlisting}[basicstyle=\ttfamily\footnotesize, breaklines=true, frame=single, caption={Trích xuất kết quả kiểm thử tự động cho kịch bản \texttt{T10} và \texttt{T12}.}, label={lst:pt_t10_t12_log}]
+T10 [WARN] Zero-Trust ACL (Guest/POS/Cold/DMZ), BR4 day chuan & Split-DNS:
+    BR4-Guest=N/A(chua co TabletPC) | BR4-OFF->ERP=true |
+    POS->ERP=true/NetBlock=true | Cold->SRV2=true/SRV1Block=true |
+    DMZ->ERPBlock=true | SplitDNS=true
+T12 [WARN] FCAPS (AAA/SSH/NTP/Syslog), L2 Security, VoIP 7960 & QoS:
+    AAA/VTY=true | L2(Snoop+DAI)=true | QoS(6-line ACL+PM)=true |
+    HQ-PHONE1=0.0.0.0, BR1-PHONE1=0.0.0.0
+\end{lstlisting}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{../Package_1_Cisco_PacketTracer/screenshots_to_capture/IMG-PT-T12_FCAPS_AAA_Phone7960_QoS.png}
+    \caption{Minh chứng kịch bản \texttt{T12}: Xác thực SSHv2/AAA TACACS+, bảo mật L2 Snooping/DAI, cấu hình \texttt{ACL-QOS-POS-COLD} 6 dòng và trạng thái \texttt{IP Phone 7960}.}
+    \label{fig:pt_t12}
+\end{figure}
+
+Tương tự kịch bản \texttt{T9}, trạng thái \texttt{WARN} ở \texttt{T12} xuất phát từ một \textbf{lỗi và giới hạn nền tảng của Cisco Packet Tracer 9.0.0}: khi kết hợp \texttt{ip dhcp snooping} trên Switch truy cập với thiết bị \texttt{IP Phone 7960} (\texttt{HQ-PHONE1}, \texttt{BR1-PHONE1}), thiết bị điện thoại không phản hồi tương tác GUI và hiển thị địa chỉ \texttt{0.0.0.0} dù đã cấp nguồn vật lý và cấu hình đúng \texttt{Voice VLAN 50} kèm DHCP Option 150. Do đó, trên Packet Tracer nhóm chỉ xác nhận cấu hình mặt phẳng điều khiển của \texttt{VLAN 50} và chính sách phân lớp \texttt{DSCP EF}, còn chất lượng thoại thực tế (độ trễ đầu-cuối, jitter và tỉ lệ mất gói dưới tải nghẽn) được chuyển sang đánh giá định lượng trên \texttt{ns-3}.
+
+\section{Giới hạn của Packet Tracer và Chuyển tiếp sang Mô phỏng \texttt{ns-3}}
+\label{sec:pt_to_ns3_transition}
+
+Qua 12 kịch bản kiểm thử từ \texttt{T1} đến \texttt{T12}, Cisco Packet Tracer 9.0.0 đã chứng minh đầy đủ tính đúng đắn của kiến trúc mạng về mặt \textbf{mặt phẳng điều khiển (Control Plane)} và \textbf{chính sách bảo mật}: các giao thức OSPF đa vùng, eBGP, RIPv2, OSPFv3, HSRP, GRE over IPsec, NAT/Split-DNS, ACL phân vùng và AAA/L2 Security đều vận hành nhất quán theo thiết kế.
+
+Tuy nhiên, kết quả thực nghiệm cũng bộc lộ bốn giới hạn cốt lõi khiến Packet Tracer không thể dùng để đánh giá hiệu năng \textbf{mặt phẳng dữ liệu (Data Plane)} trên đường truyền WAN:
+\begin{enumerate}
+    \item \textbf{Không mô phỏng động lực học hàng đợi và Bufferbloat:} Packet Tracer chỉ kiểm tra được cú pháp \texttt{policy-map PM-WAN-QOS}, không mô phỏng được hiện tượng đầy bộ đệm Tail-Drop, độ trễ đuôi phân vị thứ 99 (P99) của gói thoại VoIP hay hiện tượng chặn đầu hàng đợi (Head-of-Line Blocking) khi giao dịch POS nhỏ đi chung hàng đợi với luồng đồng bộ ERP lớn.
+    \item \textbf{Thiếu cơ chế giám sát liên kết nhanh và suy hao đường truyền thực:} Như đã thấy ở \texttt{T1} và \texttt{T9}, giao diện Tunnel trên Packet Tracer 9.0.0 không hỗ trợ GRE keepalive và không cho phép tinh chỉnh chu kỳ OSPF ngắn (\texttt{3s/9s}); đồng thời phần mềm không thể tạo nhiễu mất gói ngẫu nhiên, mất gói theo cụm (Burst Loss) hay trạng thái suy giảm âm thầm (Silent Brownout) trên đường truyền dự phòng 4G/LTE.
+    \item \textbf{Không mô phỏng phân mảnh IPv4 theo kích thước MTU/MSS:} Tác động thực tế của việc quên giới hạn \texttt{TCP MSS 1360 byte} trên đường hầm GRE/IPsec có \texttt{MTU 1400 byte} (dẫn tới phân mảnh gói tin và nhân đôi xác suất rớt gói) không thể đo đạc được trong Packet Tracer.
+    \item \textbf{Không hỗ trợ so sánh thuật toán quản lý hàng đợi chủ động (AQM) và kiểm soát tắc nghẽn hiện đại:} Packet Tracer không có mô hình cài đặt của \texttt{FQ-CoDel}, \texttt{COBALT} hay các thuật toán giao vận như \texttt{TCP BBR} và \texttt{CUBIC} để đo thông lượng thực tế và chỉ số công bằng Jain.
+\end{enumerate}
+
+Vì những giới hạn này, ở Chương~\ref{ch:mo_phong_ns3}, nhóm rút trích trục WAN cốt lõi của hệ thống sang môi trường mô phỏng sự kiện rời rạc \texttt{ns-3} (Digital Twin WAN) nhằm tái hiện chính xác các điểm nghẽn hiệu năng ở tầng gói tin và chứng minh định lượng hiệu quả của hai giải pháp cải tiến ở lớp hàng đợi và lớp giao vận.

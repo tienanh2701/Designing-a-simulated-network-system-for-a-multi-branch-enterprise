@@ -1,0 +1,147 @@
+\documentclass[12pt,a4paper,oneside]{report}
+
+% --- Encoding, Language & Fonts (Compatible with both pdfLaTeX and XeLaTeX) ---
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+  \usepackage[vietnamese]{babel}
+\else
+  \usepackage{fontspec}
+  \setmainfont{Times New Roman}
+  \setsansfont{Arial}
+  \setmonofont{Consolas}[Scale=0.88]
+  \usepackage[vietnamese]{babel}
+\fi
+
+% --- Page Layout & Typography ---
+\usepackage[top=2.5cm, bottom=2.5cm, left=3.0cm, right=2.0cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parindent}{0.8cm}
+\setlength{\parskip}{4pt}
+
+% --- Math, Tables, Figures & Floats ---
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+
+% --- Colors, Boxes & Code Listings ---
+\usepackage[table,dvipsnames]{xcolor}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+\usepackage{listings}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  breakatwhitespace=false,
+  frame=single,
+  rulecolor=\color{black!30},
+  backgroundcolor=\color{black!3},
+  numbers=none,
+  tabsize=2,
+  showstringspaces=false,
+  columns=flexible,
+  aboveskip=8pt,
+  belowskip=8pt
+}
+
+% --- Headers, Footers & Section Styling ---
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\textit{Thiết kế và Mô phỏng Hệ thống Mạng Doanh nghiệp Đa Chi nhánh}}
+\fancyhead[R]{\footnotesize\textit{SoICT -- HUST}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+}
+
+% --- Hyperlinks ---
+\usepackage{url}
+\usepackage[hidelinks, unicode]{hyperref}
+\hypersetup{
+  pdftitle={Thiết kế và Mô phỏng Hệ thống Mạng Doanh nghiệp Đa Chi nhánh bằng Cisco Packet Tracer và NS-3},
+  pdfauthor={Nhóm thực hiện Đồ án — SoICT, HUST},
+  colorlinks=true,
+  linkcolor=NavyBlue,
+  citecolor=ForestGreen,
+  urlcolor=MidnightBlue
+}
+
+% --- Captions ---
+\captionsetup{
+  font=small,
+  labelfont=bf,
+  justification=centering
+}
+
+\begin{document}
+
+% =========================================================================
+% TRANG BÌA (TITLE PAGE)
+% =========================================================================
+\begin{titlepage}
+  \begin{center}
+    {\large \textbf{ĐẠI HỌC BÁCH KHOA HÀ NỘI}}\\[0.2cm]
+    {\large \textbf{TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG}}\\[0.3cm]
+    \rule{0.45\textwidth}{0.6pt}
+
+    \vspace{2.2cm}
+    {\Large \textbf{BÁO CÁO ĐỒ ÁN MÔN HỌC}}\\[0.5cm]
+    {\normalsize \textit{Học phần: Thiết kế, Cài đặt và Quản trị Mạng}}
+
+    \vspace{1.4cm}
+    \rule{\textwidth}{1.2pt}\\[0.5cm]
+    {\LARGE \textbf{THIẾT KẾ VÀ MÔ PHỎNG HỆ THỐNG MẠNG DOANH NGHIỆP ĐA CHI NHÁNH BẰNG CISCO PACKET TRACER VÀ NS-3}}\\[0.45cm]
+    {\large \textit{Designing a Simulated Network System for a Multi-Branch Enterprise by Cisco Packet Tracer and NS3 Language}}\\[0.3cm]
+    \rule{\textwidth}{1.2pt}
+
+    \vspace{1.8cm}
+    \begin{tabular}{rl}
+      \textbf{Đối tượng mô phỏng:} & Chuỗi Nhà thuốc \& Dược phẩm Đa Chi nhánh \\
+      \textbf{Quy mô kiến trúc:} & 7 phân khu, 57 thiết bị, 64 liên kết (mở rộng 64 chi nhánh) \\
+      \textbf{Công cụ kiểm chứng:} & Cisco Packet Tracer 9.0.0 \& \texttt{ns-3} (C++17) \\
+      \textbf{Phương pháp luận:} & Thiết kế mạng theo hướng Top-Down \\
+    \end{tabular}
+
+    \vfill
+    {\normalsize \textbf{HÀ NỘI -- 2026}}
+  \end{center}
+\end{titlepage}
+
+% =========================================================================
+% MỤC LỤC, DANH MỤC HÌNH ẢNH VÀ BẢNG BIỂU
+% =========================================================================
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+\listoftables
+\clearpage
+
+% =========================================================================
+% NỘI DUNG CHÍNH
+% =========================================================================
+\pagenumbering{arabic}
+
+\input{chapters/ch1_mo_dau}
+\input{chapters/ch2_kien_truc_thiet_ke}
+\input{chapters/ch3_kiem_thu_cisco}
+\input{chapters/ch4_mo_phong_ns3}
+\input{chapters/ch5_ket_luan}
+
+\end{document}

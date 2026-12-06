@@ -1,0 +1,100 @@
+\chapter{Kết luận và Hướng phát triển}
+\label{ch:ket-luan}
+
+\section{Kết luận tổng hợp}
+\label{sec:ket-luan-tong-hop}
+
+Đồ án đã hoàn thiện từ khâu phân tích bài toán nghiệp vụ ngành dược phẩm, thiết kế kiến trúc logic đa phân khu cho đến triển khai cấu hình và kiểm chứng bằng chiến lược mô phỏng bổ trợ kép giữa \textbf{Cisco Packet Tracer 9.0.0} và \textbf{\texttt{ns-3} (C++17)}. Các kết quả thực nghiệm đạt được đối chiếu trực tiếp với những mục tiêu đặt ra ở Chương~\ref{ch:mo-dau}:
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Kiến trúc mạng hoàn chỉnh, mở rộng và kế thừa:} Mô hình 7 phân khu gồm 57 thiết bị và 64 liên kết đã hiện thực hóa đầy đủ quy hoạch 9 VLAN nghiệp vụ chuẩn GPP/GSP/PCI-DSS, không gian địa chỉ Supernet \texttt{/22} mở rộng mượt lên 64 chi nhánh, phân tách \texttt{OSPF Multi-Area} theo từng chi nhánh để triệt tiêu lỗi \textit{Blackhole} và \textit{Spoke-Transit}, tích hợp thành công phân khu kho dược kế thừa sau M\&A tại \texttt{BR4} (\texttt{RIPv2} $\leftrightarrow$ \texttt{OSPF}) với chi phí mua mới phần cứng bằng 0 VNĐ, đồng thời triển khai song song Dual-Stack IPv6 (\texttt{OSPFv3 Area 0}) tại lõi HQ.
+  \item \textbf{Kiểm chứng mặt phẳng điều khiển và bảo mật trên Cisco Packet Tracer:} Toàn bộ 12 kịch bản kiểm thử (\texttt{T1}--\texttt{T12}) cùng bước kiểm tra tiền điều kiện ghi nhận kết quả \textbf{10 PASS, 3 WARN và 0 FAIL}. Mọi cơ chế cốt lõi gồm chuyển mạch WAN Dual-Hub (\texttt{EDGE1} $\rightarrow$ \texttt{EDGE2}), dự phòng thảm họa toàn HQ sang \texttt{DR-R}/\texttt{DR-SRV}, HSRP Tracking 8 VLAN lõi và 9 VLAN chi nhánh, \texttt{LACP Po1}, bán hàng offline bằng Local DHCP tại \texttt{BR3}, định tuyến 2 chiều \texttt{BR4}, rút tuyến \texttt{/22} sạch khi cô lập \texttt{BR1}, bảo mật ACL/Split-Horizon DNS, Dual-Stack IPv6 và quản trị tập trung AAA/SSHv2/DHCP Snooping/DAI đều hoạt động đúng thiết kế.
+  \item \textbf{Định lượng mặt phẳng dữ liệu WAN và hiệu quả cải tiến trên \texttt{ns-3}:} Mô hình \textit{Digital Twin WAN} (10 vai trò / 11 nút) đã chứng minh rõ các điểm nghẽn mà Packet Tracer không đo được: hiện tượng \textit{Bufferbloat} đẩy độ trễ đuôi VoIP P99 lên 184,7--201,9~ms khi bão hòa tải (vượt ngưỡng 150~ms của ITU-T G.114), sự sụp đổ thông lượng TCP trên đường truyền 4G mất gói và tình trạng OSPF giữ nguyên tuyến lỗi khi xảy ra \textit{Silent Brownout}. Trên nền đó, kịch bản cải tiến giao vận (60/60 lượt chạy hoàn tất) khẳng định tổ hợp \textbf{\texttt{TCP BBR + Packet Pacing + MSS 1360 + FQ-CoDel}} giúp tăng thông lượng gấp 7,1 lần so với \texttt{TCP CUBIC} tại mức mất gói 1\% (8,92~Mbps so với 1,26~Mbps trên \texttt{ISP-B}) và gấp 26,9 lần tại mức 5\% (8,13~Mbps so với 0,30~Mbps), đồng thời duy trì chỉ số công bằng Jain đạt 0,9974 khi chạy chung với nhiều luồng \texttt{CUBIC}. Đối với kịch bản cải tiến quản lý hàng đợi chủ động AQM/QoS, nguyên nhân lỗi trên \texttt{ns-3.49} đã được khoanh vùng và vá hoàn chỉnh trong mã nguồn C++ để sẵn sàng thu bộ kết quả đầy đủ.
+\end{itemize}
+
+\section{Đánh giá trung thực các giới hạn nền tảng}
+\label{sec:gioi-han-nen-tang}
+
+Để bảo đảm tính khách quan khoa học, nhóm thực hiện ghi nhận đầy đủ các giới hạn của hai nền tảng mô phỏng gặp phải trong quá trình triển khai:
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Giới hạn của Cisco Packet Tracer 9.0.0:}
+    \begin{itemize}[leftmargin=1.2em]
+      \item \textit{Tường lửa trạng thái và tính năng bảo mật nâng cao:} Switch Catalyst 3650 trong Packet Tracer không hỗ trợ Stateful Firewall/ZBFW, nên vùng \texttt{DMZ} đang sử dụng Extended ACL phi trạng thái đối xứng cổng (\texttt{src eq 80/443 -> dst gt 1023}); hệ thống cũng chưa hỗ trợ kiểm soát truy cập đầu cuối \texttt{IEEE 802.1X / NAC} và phải sử dụng \texttt{SNMPv2} thay vì \texttt{SNMPv3 authPriv}.
+      \item \textit{Ba cảnh báo (\texttt{WARN}) do đặc thù phần mềm giả lập:} Trong báo cáo kiểm thử tự động, cảnh báo tại \texttt{PRE} và \texttt{T10} xuất phát từ việc 5 thiết bị máy tính bảng Wi-Fi khách (\texttt{*-GUEST-TAB}) không thể tự động gán qua tập lệnh dựng mà cần thao tác thủ công trên giao diện; cảnh báo tại \texttt{T12} phát sinh do mô hình \texttt{IP Phone 7960} trong Packet Tracer 9.0.0 không tự hoàn tất nhận địa chỉ DHCP (hiển thị \texttt{0.0.0.0}) dù các pool DHCP kèm \texttt{option 150} và \texttt{switchport voice vlan 50} đã cấu hình chuẩn xác.
+      \item \textit{Không phản ánh động học hàng đợi Data Plane:} Packet Tracer không mô phỏng băng thông cổ chai thực tế, tràn đệm hay xác suất mất gói lớp vật lý, do đó phải tách phần đánh giá hiệu năng WAN sang \texttt{ns-3}.
+    \end{itemize}
+  \item \textbf{Giới hạn ghi nhận trên \texttt{ns-3.49} đối với Kịch bản tối ưu 1 (AQM/QoS):}
+    Trong lần chạy đầu tiên trên phiên bản \texttt{ns-3.49}, mô-đun \texttt{FqCoDelQueueDisc} phát sinh lỗi dừng chương trình (\texttt{NS\_ASSERT} tại \texttt{queue-disc.cc:388}) do giá trị \texttt{m\_quantum == 0} khi cấu hình hàng đợi lồng nhau bên dưới \texttt{TbfQueueDisc}. Phiên bản chạy thử nghiệm 23 lượt bỏ qua \texttt{FqCoDel} cũng bộc lộ hiện tượng rớt gói VoIP bất thường (97,69\% ở \texttt{CiscoFixed}) do xung đột cơ chế nạp token khi lồng nhiều tầng \texttt{TbfQueueDisc}. Nhóm đã khắc phục triệt để trong mã nguồn C++ bằng cách chỉ định tường minh \texttt{Quantum=1514} và chuyển sang kiến trúc \texttt{PrioQueueDisc} phẳng gắn trực tiếp trên liên kết đã điều tiết băng thông 19,8~Mbps; tuy nhiên, lượt chạy lại đủ 35/35 cấu hình trên máy ảo Ubuntu chưa kịp hoàn tất trước thời điểm đóng bản báo cáo này nên kết quả định lượng cuối cùng của \texttt{FqCoDel} được giữ trống có chủ đích thay vì nội suy giả định.
+  \item \textbf{Phạm vi thiết bị vật lý:} Toàn bộ quá trình kiểm chứng thực hiện trong môi trường mô phỏng phần mềm, chưa đo đạc thông lượng mã hóa phần cứng IPsec AES-256 trên router vật lý thực tế dưới tải kéo dài.
+\end{enumerate}
+
+\section{Hướng phát triển}
+\label{sec:huong-phat-trien}
+
+Từ nền tảng kiến trúc và các phát hiện thực nghiệm của đồ án, nhóm đề xuất bốn hướng phát triển tiếp theo:
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Hoàn tất chạy lại Kịch bản 1 \texttt{ns-3} (35/35 cấu hình):} Thực thi lại chương trình \texttt{pharma\_opt\_scenario1\_aqm\_qos.cc} sau khi đã vá lỗi \texttt{ns-3.49} nhằm hoàn thiện bảng đối chiếu định lượng giữa \texttt{DropTail}, \texttt{CiscoFixed}, \texttt{PrioRed}, \texttt{COBALT} và \texttt{FQ-CoDel} cùng khảo sát tham số \texttt{Target} và ngưỡng \texttt{VoIP Policer}.
+  \item \textbf{Nâng cấp lên định tuyến thích nghi theo SLA (SD-WAN chống Brownout):} Như thí nghiệm \texttt{EXP-C} trên \texttt{ns-3} đã chỉ ra, OSPF thuần túy bất lực trước suy hao ngầm \textit{Silent Brownout}. Hướng nâng cấp trực tiếp là xây dựng bộ chọn đường động dựa trên đo đạc độ trễ và mất gói thời gian thực, kết hợp bộ lọc trung bình trượt hàm mũ (EWMA), ngưỡng trễ kép (\textit{Hysteresis}) và bộ định thời giữ trạng thái (\textit{Hold-down Timer}) để chuyển lưu lượng sang đường dự phòng trong dưới 2--3 giây mà không gây dao động lật tuyến.
+  \item \textbf{Tăng cường bảo mật cấp doanh nghiệp (NGFW, 802.1X NAC và SNMPv3):} Khi đưa ra môi trường sản xuất thực tế, cần triển khai cặp tường lửa thế hệ mới (Stateful NGFW) chạy Active/Standby bảo vệ vùng \texttt{DMZ} và phân vùng thanh toán \texttt{POS} theo chuẩn NIST SP 800-41 Rev.~1; bổ sung xác thực thiết bị \texttt{IEEE 802.1X / NAC} chống giả mạo MAC; và chuyển hệ thống giám sát sang \texttt{SNMPv3 authPriv} kết hợp nền tảng SIEM lưu vết dài hạn phục vụ thanh tra GSP/PCI-DSS.
+  \item \textbf{Mở rộng Dual-Stack IPv6 toàn mạng và hiện đại hóa hạ tầng kế thừa:} Mở rộng định tuyến \texttt{OSPFv3} cùng dự phòng \texttt{HSRPv6} từ trục lõi HQ ra toàn bộ 64 chi nhánh, đồng thời lập lộ trình thay thế dần cặp thiết bị cũ \texttt{Cisco 1941} và \texttt{2950-24} tại kho dược \texttt{BR4} khi hết chu kỳ khấu hao phần cứng.
+\end{enumerate}
+
+\begin{thebibliography}{99}
+
+\bibitem{buitrongtung}
+Bùi Trọng Tùng, \textit{Giáo trình và Bài giảng Cài đặt và Quản trị Mạng (Phương pháp luận Thiết kế Mạng Top-Down)}, Trường Công nghệ Thông tin và Truyền thông (SoICT), Đại học Bách khoa Hà Nội.
+
+\bibitem{tt02-gpp}
+Bộ Y tế Việt Nam, \textit{Thông tư số 02/2018/TT-BYT ngày 22/01/2018 quy định về Thực hành tốt cơ sở bán lẻ thuốc (GPP)}, 2018.
+
+\bibitem{tt36-gsp}
+Bộ Y tế Việt Nam, \textit{Thông tư số 36/2018/TT-BYT ngày 22/11/2018 quy định về Thực hành tốt bảo quản thuốc, nguyên liệu làm thuốc (GSP)}, 2018.
+
+\bibitem{who-trs961}
+World Health Organization (WHO), \textit{WHO Technical Report Series No.~961, Annex~9: Model Guidance for the Storage and Transport of Time- and Temperature-Sensitive Pharmaceutical Products (TTSPPs)}, Geneva, 2011.
+
+\bibitem{pci-dss-4}
+PCI Security Standards Council, \textit{Payment Card Industry Data Security Standard (PCI-DSS) Requirements and Testing Procedures, Version 4.0}, 2022.
+
+\bibitem{nist-800-41}
+K.~Scarfone and P.~Hoffman, \textit{Guidelines on Firewalls and Firewall Policy}, NIST Special Publication 800-41 Revision 1, National Institute of Standards and Technology, 2009.
+
+\bibitem{nist-800-82}
+K.~Stouffer et al., \textit{Guide to Operational Technology (OT) Security}, NIST Special Publication 800-82 Revision 3, National Institute of Standards and Technology, 2023.
+
+\bibitem{cisco-campus-cvd}
+Cisco Systems, \textit{Campus LAN and Wireless LAN Solution Design Guide} and \textit{Enterprise Campus 3.0 Architecture: Overview and Framework}, Cisco Validated Designs (CVD).
+
+\bibitem{cisco-branch-safe}
+Cisco Systems, \textit{Cisco Unified Branch Design Guide (Small, Medium, and Large Branch)} and \textit{Cisco SAFE Secure Campus \& Secure Edge Architecture Guides}, Cisco Design Zone.
+
+\bibitem{rfc2328}
+J.~Moy, \textit{OSPF Version 2}, IETF RFC 2328, April 1998.
+
+\bibitem{rfc5340}
+R.~Coltun, D.~Ferguson, J.~Moy, and A.~Lindem, \textit{OSPF for IPv6}, IETF RFC 5340, July 2008.
+
+\bibitem{rfc4271}
+Y.~Rekhter, T.~Li, and S.~Hares, \textit{A Border Gateway Protocol 4 (BGP-4)}, IETF RFC 4271, January 2006.
+
+\bibitem{rfc4301}
+S.~Kent and K.~Seo, \textit{Security Architecture for the Internet Protocol (IPsec)}, IETF RFC 4301, December 2005; and D.~Farinacci et al., \textit{Generic Routing Encapsulation (GRE)}, IETF RFC 2784, March 2000.
+
+\bibitem{rfc4594}
+J.~Babiarz, K.~Chan, and F.~Baker, \textit{Configuration Guidelines for DiffServ Service Classes}, IETF RFC 4594, August 2006; and ITU-T Recommendation G.114, \textit{One-way transmission time}, 2003.
+
+\bibitem{rfc8290}
+T.~Hoiland-Jorgensen, P.~McKenney, D.~Taht, J.~Gettys, and E.~Dumazet, \textit{The Flow Queue CoDel Packet Scheduler and Active Queue Management Algorithm}, IETF RFC 8290, January 2018.
+
+\bibitem{rfc8312}
+I.~Rhee, L.~Xu, S.~Ha, A.~Zimmermann, L.~Eggert, and R.~Scheffenegger, \textit{CUBIC for Fast Long-Distance Networks}, IETF RFC 8312, February 2018; and N.~Cardwell et al., \textit{BBR: Congestion-Based Congestion Control}, ACM Queue, vol.~14, no.~5, 2016.
+
+\bibitem{ieee-l2}
+IEEE Standards Association, \textit{IEEE Std 802.1w / 802.1D-2004 (Rapid Spanning Tree Protocol)} and \textit{IEEE Std 802.1AX-2020 (Link Aggregation / LACP)}.
+
+\bibitem{ns3-docs}
+ns-3 Consortium, \textit{ns-3 Network Simulator: Model Library (Traffic Control Layer, QueueDisc, FQ-CoDel, COBALT, TCP, ErrorModel, FlowMonitor)}, \url{https://www.nsnam.org/docs/models/html/}.
+
+\end{thebibliography}

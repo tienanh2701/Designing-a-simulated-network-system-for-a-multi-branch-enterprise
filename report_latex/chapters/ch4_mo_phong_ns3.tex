@@ -1,0 +1,289 @@
+\chapter{Mô phỏng Mặt phẳng Dữ liệu WAN và Tối ưu Thuật toán trên NS-3}\label{ch:mo_phong_ns3}
+
+Trong khi Cisco Packet Tracer kiểm chứng mặt phẳng điều khiển và chính sách bảo mật trên toàn bộ 57 thiết bị, phần mô phỏng bằng \texttt{ns-3} (phiên bản \texttt{ns-3.49} trên Ubuntu) tập trung vào mặt phẳng dữ liệu tốc độ cao ở đường trục WAN. Chương này trình bày lý do trích xuất mô hình Digital Twin WAN thu gọn, phân tích ba thí nghiệm Baseline nhằm phơi bày các điểm nghẽn thực tế mà Packet Tracer không thể đo đạc, và đánh giá hai hướng cải tiến thuật toán ở tầng hàng đợi (AQM/QoS) cùng tầng giao vận (TCP BBR và kích thước khung MSS).
+
+\section{Thiết kế mô hình Digital Twin WAN và kịch bản Baseline}\label{sec:ns3-baseline-design}
+
+\subsection{Lý do trích xuất mô hình 10 vai trò / 11 nút trên NS-3}
+
+Một câu hỏi thường gặp khi kết hợp hai nền tảng mô phỏng là tại sao nhóm không sao chép toàn bộ 57 thiết bị mạng (bao gồm các Switch truy cập lớp 2, máy trạm từng phòng ban và dịch vụ AAA) từ Packet Tracer sang \texttt{ns-3}. Xét về bản chất truyền dẫn, các liên kết trong mạng LAN nội bộ tại trụ sở chính và các chi nhánh đều chạy ở tốc độ $1\text{ Gbps}$ với độ trễ lan truyền dưới $1\text{ ms}$, nên hầu như không xảy ra nghẽn cổ chai hay tràn bộ đệm. Nếu dựng lại toàn bộ 57 nút mạng trong bộ mô phỏng sự kiện rời rạc \texttt{ns-3}, chi phí tính toán sẽ tăng lên đáng kể mà không làm thay đổi hành vi hàng đợi tại các tuyến đường trục.
+
+Điểm nghẽn thực sự của hệ thống chuỗi nhà thuốc nằm ở các đường truyền WAN thuê bao và liên kết dự phòng có băng thông hạn chế: tuyến chính \texttt{ISP-A} ($20\text{ Mbps}$, độ trễ một chiều $12\text{ ms}$), tuyến dự phòng \texttt{ISP-B/4G} ($10\text{ Mbps}$, độ trễ $30\text{ ms}$), cùng hai kênh đồng bộ trung tâm dữ liệu \texttt{DCI1} ($20\text{ Mbps}$, $15\text{ ms}$) và \texttt{DCI2} ($10\text{ Mbps}$, $20\text{ ms}$). Vì vậy, nhóm trích xuất một mô hình \textbf{Digital Twin WAN thu gọn gồm 10 vai trò trên 11 nút mạng}, giữ nguyên đặc tính băng thông, độ trễ, MTU đường hầm và trọng số định tuyến OSPF từ thiết kế tổng thể. Cấu trúc ánh xạ chi tiết được tổng hợp trong Bảng~\ref{tab:ns3-digital-twin}.
+
+\begin{table}[H]
+\centering
+\caption{Ánh xạ thành phần mô hình Digital Twin WAN (10 vai trò / 11 nút) trên NS-3}\label{tab:ns3-digital-twin}
+\small
+\begin{tabular}{@{}p{3.2cm}p{3.6cm}p{7.6cm}@{}}
+\toprule
+\textbf{Nút trong NS-3} & \textbf{Ánh xạ kiến trúc} & \textbf{Tham số mô phỏng mặt phẳng dữ liệu} \\
+\midrule
+\texttt{BR-VoIP} & Điện thoại IP (VLAN 50) & LAN $1\text{ Gbps}/0{,}5\text{ ms}$; lưu lượng G.711 UDP ($200\text{ B}$, DSCP EF \texttt{0xb8}), $5$ cuộc gọi nền ($400\text{ kbps}$) hoặc $12$--$50$ cuộc gọi trong bài đo QoS. \\
+\texttt{BR-POS-COLD} & Quầy POS \& Kho lạnh GSP (VLAN 10, 31) & Lưu lượng giao dịch TCP/UDP độ nhạy trễ cao, DSCP AF21 (\texttt{0x48}), khung chuẩn \texttt{MSS 1360 B}, tốc độ $1{,}0$--$1{,}5\text{ Mbps}$. \\
+\texttt{BR-CAM-GUEST} & Camera \& Wi-Fi khách (VLAN 70, 60) & Luồng video I-frame đột biến kết hợp tải nền TCP CUBIC đẩy tổng tải WAN lên $50\%$--$140\%$. \\
+\texttt{BR-GW} & Router chi nhánh (\texttt{BR1-R1}/\texttt{BR3-R}) & Nút cài đặt \texttt{TrafficControlLayer} để so sánh \texttt{FifoQueueDisc}, \texttt{PfifoFastQueueDisc}, \texttt{PrioQueueDisc}, \texttt{RED}, \texttt{COBALT} và \texttt{FQ-CoDel}. \\
+\texttt{ISP-A} & Đường truyền chính (\texttt{Tunnel10x}) & Băng thông $20\text{ Mbps}$, độ trễ một chiều $12\text{ ms}$ ($6\text{ ms} + 6\text{ ms}$), \texttt{MTU 1400 B}, tổng trọng số OSPF \texttt{cost 10}. \\
+\texttt{ISP-B} & Đường dự phòng/4G (\texttt{Tunnel20x/30x}) & Băng thông $10\text{ Mbps}$, độ trễ một chiều $30\text{ ms}$ ($15\text{ ms} + 15\text{ ms}$), \texttt{MTU 1400 B}, \texttt{cost 50} (\texttt{EDGE2}) và \texttt{cost 200} (\texttt{DR-R}). \\
+\texttt{EDGE1}, \texttt{EDGE2}, \texttt{DR-R} & Ba bộ định tuyến biên HQ và DR & Liên thông qua \texttt{DCI1} ($20\text{ Mbps}$, $15\text{ ms}$, \texttt{cost 20}) và \texttt{DCI2} ($10\text{ Mbps}$, $20\text{ ms}$, \texttt{cost 25}). \\
+\texttt{HQ-SRV1}, \texttt{DR-SRV} & Máy chủ ERP chính \& dự phòng & Đích lưu lượng nghiệp vụ tại \texttt{10.10.20.10} (HQ) và \texttt{10.11.20.10} (DR), đo trực tiếp bằng \texttt{FlowMonitor}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ba chương trình mô phỏng C++17 độc lập (\texttt{pharma\_wan\_baseline.cc}, \texttt{pharma\_opt\_scenario1\_aqm\_qos.cc} và \texttt{pharma\_opt\_scenario2\_tcp\_wan.cc}) được biên dịch trực tiếp trên môi trường Ubuntu cùng nhân \texttt{ns-3.49}. Hình~\ref{fig:ns3-build} ghi lại quá trình biên dịch thành công không lỗi các mục tiêu mô phỏng trước khi thu thập dữ liệu thực nghiệm.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../Package_2_ns3_Simulation/screenshots_to_capture/IMG-NS3-01_Build_Success.png}
+\caption{Kết quả biên dịch thành công các mã nguồn mô phỏng C++ trên môi trường NS-3}\label{fig:ns3-build}
+\end{figure}
+
+\subsection{Thiết kế ba thí nghiệm Baseline và phân tích kết quả thực nghiệm}
+
+Kịch bản Baseline (\texttt{pharma\_wan\_baseline.cc}, tổng cộng 23 lượt chạy) được xây dựng nhằm định lượng ba hiện tượng suy giảm hiệu năng đặc thù của mạng WAN mà môi trường Packet Tracer không thể hiện được:
+
+\begin{enumerate}
+    \item \textbf{Thí nghiệm EXP-A (Tràn bộ đệm Bufferbloat trên \texttt{ISP-A} $20\text{ Mbps}$):} Khi lưu lượng Camera và Wi-Fi khách đẩy tổng tải lên $100\%$--$140\%$, hàng đợi kích thước $400$ gói tại cổng ra WAN của \texttt{BR-GW} nhanh chóng bị lấp đầy. Thí nghiệm đối chiếu hai cơ chế mặc định phổ biến là \texttt{FifoQueueDisc} (DropTail) và \texttt{PfifoFastQueueDisc} của nhân Linux.
+    \item \textbf{Thí nghiệm EXP-B (Suy giảm thông lượng TCP trên tuyến dự phòng \texttt{ISP-B/4G} $10\text{ Mbps}$):} Mô phỏng điều kiện mất gói ngẫu nhiên (\texttt{RateErrorModel}) và mất gói theo cụm $2$--$6$ gói liên tiếp (\texttt{BurstErrorModel}) ở các mức $0\%$ đến $5\%$ trên đường truyền có độ trễ vòng khoảng $63\text{ ms}$, qua đó kiểm chứng độ nhạy của TCP mặc định trước nhiễu đường truyền vô tuyến.
+    \item \textbf{Thí nghiệm EXP-C (Sự cố đứt cáp cứng \textit{Blackout} so với suy hao ngầm \textit{Brownout} tại $t = 20\text{ s}$):} So sánh phản ứng của giao thức định tuyến OSPF (\texttt{hello-interval 3s}, \texttt{dead-interval 9s}) khi đường \texttt{ISP-A} mất tín hiệu hoàn toàn với trường hợp đường truyền vẫn ở trạng thái \texttt{UP} nhưng độ trễ tăng vọt lên $250\text{ ms}$ và tỷ lệ rớt gói đạt $4\%$.
+\end{enumerate}
+
+Dữ liệu thu được từ tệp \texttt{ns3\_baseline\_metrics.csv} cho thí nghiệm EXP-A được trình bày trong Bảng~\ref{tab:ns3-exp-a}. Ở mức tải $50\%$ và $80\%$, hàng đợi gần như rỗng (\texttt{Sojourn p99} bằng $0\text{ ms}$), độ trễ thoại VoIP duy trì ổn định quanh $13{,}74$--$13{,}86\text{ ms}$ (phân vị $p_{99}$ dưới $15\text{ ms}$), không có gói tin nào bị rớt. Tuy nhiên, ngay khi tải nền chạm ngưỡng bão hòa $100\%$--$140\%$, thời gian lưu trú trong hàng đợi \texttt{FifoQueueDisc} tăng vọt lên $136{,}42$--$150{,}19\text{ ms}$ ở mức $p_{99}$. Dù độ trễ trung bình của VoIP ($139{,}78$--$144{,}99\text{ ms}$) vẫn vừa chạm dưới ngưỡng $150\text{ ms}$ của chuẩn ITU-T G.114, phân vị đuôi $p_{95}$ ($180{,}97$--$199{,}12\text{ ms}$) và $p_{99}$ ($184{,}66$--$201{,}87\text{ ms}$) đã vượt xa giới hạn cho phép, đồng thời tỷ lệ mất gói của lưu lượng POS tăng lên $0{,}96\%$ tại mức tải $140\%$.
+
+Một kết quả đáng chú ý trong Bảng~\ref{tab:ns3-exp-a} là hàng đợi 3 mức ưu tiên mặc định \texttt{PfifoFastQueueDisc} cũng gặp hiện tượng Bufferbloat gần như tương đương FIFO thuần (VoIP $p_{99}$ đạt $183{,}09$--$201{,}86\text{ ms}$, \texttt{Sojourn p99} đạt $135{,}16$--$150{,}03\text{ ms}$). Nguyên nhân xuất phát từ việc bảng ánh xạ \texttt{priomap} mặc định của \texttt{PfifoFast} giải mã theo chuẩn TOS 4-bit cũ (RFC 1349) thay vì trường DSCP 6-bit (RFC 4594), khiến gói thoại mang nhãn DSCP EF (\texttt{0xb8}) bị xếp chung vào Band 1 cùng lưu lượng Best-Effort (\texttt{0x00}) của Camera và Guest.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả thực nghiệm EXP-A: Hiện tượng Bufferbloat trên tuyến \texttt{ISP-A} ($20\text{ Mbps}$, hàng đợi $400\text{p}$)}\label{tab:ns3-exp-a}
+\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Hàng đợi} & \textbf{Tải nền} & \textbf{VoIP Mean} & \textbf{VoIP $p_{99}$} & \textbf{VoIP Loss} & \textbf{POS Loss} & \textbf{Sojourn $p_{99}$} & \textbf{Tổng Goodput} \\
+ & (\%) & (ms) & (ms) & (\%) & (\%) & (ms) & (Mbps) \\
+\midrule
+\texttt{FifoQueueDisc} & 50 & 13,75 & 14,94 & 0,00 & 0,00 & 0,00 & 7,77 \\
+\texttt{FifoQueueDisc} & 80 & 13,84 & 14,97 & 0,00 & 0,00 & 0,00 & 11,24 \\
+\texttt{FifoQueueDisc} & 100 & 139,78 & 184,66 & 0,09 & 0,40 & 136,42 & 19,78 \\
+\texttt{FifoQueueDisc} & 120 & 144,19 & 192,93 & 0,23 & 0,40 & 142,93 & 19,80 \\
+\texttt{FifoQueueDisc} & 140 & 144,99 & 201,87 & 0,16 & 0,96 & 150,19 & 19,83 \\
+\midrule
+\texttt{PfifoFast} & 50 & 13,74 & 14,94 & 0,00 & 0,00 & 0,00 & 7,64 \\
+\texttt{PfifoFast} & 80 & 13,86 & 14,97 & 0,00 & 0,00 & 0,00 & 12,18 \\
+\texttt{PfifoFast} & 100 & 133,34 & 183,09 & 0,04 & 0,24 & 135,16 & 19,76 \\
+\texttt{PfifoFast} & 120 & 142,58 & 192,50 & 0,29 & 0,44 & 142,68 & 19,78 \\
+\texttt{PfifoFast} & 140 & 133,26 & 201,86 & 0,27 & 0,16 & 150,03 & 19,79 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trong thí nghiệm EXP-B (Bảng~\ref{tab:ns3-exp-b}), khi kênh dự phòng \texttt{ISP-B/4G} ($10\text{ Mbps}$) xuất hiện suy hao gói tin, thuật toán kiểm soát tắc nghẽn dựa trên mất gói của TCP sụp đổ nhanh chóng. Chỉ với tỷ lệ rớt gói ngẫu nhiên $1{,}0\%$, thông lượng hữu ích giảm $81{,}5\%$ từ $9{,}732\text{ Mbps}$ xuống còn $1{,}802\text{ Mbps}$; đến mức $5{,}0\%$, đường truyền chỉ còn khai thác được $0{,}378\text{ Mbps}$ (chưa đến $4\%$ dung lượng khả dụng). Dưới mô hình lỗi cụm \texttt{BurstErrorModel} ($2$--$6$ gói liên tiếp), mức suy giảm còn nghiêm trọng hơn: thông lượng rơi xuống $1{,}404\text{ Mbps}$ ở mức cấu hình $1{,}0\%$ và chỉ còn $0{,}134\text{ Mbps}$ ở mức $5{,}0\%$ (tỷ lệ rớt gói thực tế lên tới $24{,}79\%$).
+
+\begin{table}[H]
+\centering
+\caption{Kết quả thực nghiệm EXP-B: Suy giảm Goodput TCP trên \texttt{ISP-B/4G} ($10\text{ Mbps}$, RTT $\approx 63\text{ ms}$)}\label{tab:ns3-exp-b}
+\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+\textbf{Tỷ lệ lỗi cấu hình} & \textbf{Goodput \texttt{RateError}} & \textbf{Mất gói thực tế} & \textbf{Goodput \texttt{BurstError}} & \textbf{Mất gói thực tế} \\
+(\%) & (Mbps) & (\texttt{Rate}, \%) & (Mbps) & (\texttt{Burst}, \%) \\
+\midrule
+0,0 & 9,732 & 0,57 & --- & --- \\
+0,1 & 5,884 & 0,99 & 5,760 & 1,34 \\
+0,5 & 2,369 & 0,94 & 2,035 & 2,63 \\
+1,0 & 1,802 & 1,72 & 1,404 & 4,37 \\
+3,0 & 0,676 & 6,57 & 0,392 & 14,35 \\
+5,0 & 0,378 & 10,00 & 0,134 & 24,79 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Thí nghiệm EXP-C làm rõ một hạn chế cốt lõi của định tuyến động OSPF truyền thống. Trong $20$ giây đầu ($t = 0$--$19\text{ s}$), toàn bộ lưu lượng đi qua \texttt{ISP-A} ổn định với độ trễ thoại $13{,}05\text{ ms}$, không mất gói và thông lượng POS đạt trọn $1{,}50\text{ Mbps}$. Khi xảy ra sự cố đứt cáp cứng (\textit{Blackout}) tại $t = 20\text{ s}$, lưu lượng bị gián đoạn hoàn toàn trong đúng $9$ giây ($t = 20$--$28\text{ s}$, trạng thái \texttt{DOWN\_OSPF\_WAIT}, mất gói $100\%$) để chờ bộ định thời \texttt{dead-interval 9s} hết hạn. Đến $t = 29\text{ s}$, OSPF hội tụ sang \texttt{ISP-B}, đưa độ trễ thoại về mức ổn định $31{,}09\text{ ms}$ ($0\%$ mất gói); luồng TCP POS sau thời gian chờ phát lại RTO phục hồi từ $t = 35\text{ s}$ và trở lại mức $1{,}50\text{ Mbps}$.
+
+Ngược lại, trong kịch bản suy hao ngầm (\textit{Brownout}) tại $t = 20\text{ s}$, giao diện vật lý vẫn ở trạng thái \texttt{UP} nên các bản tin \texttt{OSPF Hello} vẫn đi qua được đường truyền dù bị trễ và rớt $4\%$ gói. Hệ quả là bộ đếm \texttt{dead-interval} không bao giờ kích hoạt: OSPF tiếp tục ghim toàn bộ lưu lượng trên \texttt{ISP-A} suốt $40$ giây còn lại ($t = 20$--$59\text{ s}$). Độ trễ VoIP duy trì ở mức $257{,}05\text{ ms}$ (vi phạm nghiêm trọng chuẩn ITU-T G.114), mất $4{,}00\%$ gói tin, còn thông lượng giao dịch POS tụt xuống chỉ còn $0{,}00$--$0{,}36\text{ Mbps}$ trong khi tuyến dự phòng \texttt{ISP-B} hoàn toàn rảnh rỗi. Toàn bộ diễn biến của ba thí nghiệm Baseline được minh họa trực quan trong Hình~\ref{fig:ns3-baseline-fig1} và ảnh chụp đầu ra thực thi trên Ubuntu trong Hình~\ref{fig:ns3-baseline-term}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{../Package_2_ns3_Simulation/ns3_simulation/results/fig1_baseline_congestion_loss_brownout.png}
+\caption{Kết quả thực nghiệm Baseline trên NS-3: Bufferbloat (EXP-A), suy giảm TCP dưới lỗi ngẫu nhiên/cụm (EXP-B) và so sánh Blackout với Brownout (EXP-C)}\label{fig:ns3-baseline-fig1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../Package_2_ns3_Simulation/screenshots_to_capture/IMG-NS3-02_Run_Baseline_Terminal.png}
+\caption{Nhật ký thực thi 23 lượt mô phỏng Baseline (\texttt{pharma\_wan\_baseline}) trên NS-3.49}\label{fig:ns3-baseline-term}
+\end{figure}
+
+\section{Cải tiến 1: Quản lý hàng đợi chủ động AQM và QoS phân cấp}\label{sec:ns3-opt1-aqm}
+
+\subsection{Vấn đề tồn đọng trong chính sách QoS tĩnh trên Router Cisco}
+
+Trên 9 bộ định tuyến Cisco 2911 của hệ thống, chính sách \texttt{PM-WAN-QOS} sử dụng mô hình DiffServ cổ điển gồm Strict Priority LLQ ($20\%$ băng thông cho thoại \texttt{CM-VOIP}) và CBWFQ ($35\%$ cho \texttt{CM-POS-COLD}, $45\%$ cho \texttt{class-default}) với quản lý bộ đệm mặc định kiểu Tail-Drop FIFO. Khi vận hành dưới tải thực tế, cấu hình này bộc lộ bốn điểm yếu rõ rệt:
+
+\begin{itemize}
+    \item \textbf{Thiếu bộ định hình băng thông phân cấp (Hierarchical Shaper):} Cổng \texttt{Gi0/0} của router đàm phán tốc độ vật lý $1\text{ Gbps}$ với thiết bị quang (ONT) của nhà mạng, trong khi gói cước WAN thực tế chỉ là $20\text{ Mbps}$. Nếu không bọc \texttt{PM-WAN-QOS} bên trong một chính sách \texttt{shape average} ở mức $98\%$--$99\%$ băng thông thuê bao, bộ định tuyến luôn coi cổng ra đang rảnh và đẩy toàn bộ gói tin xuống hàng đợi FIFO sâu không kiểm soát của modem nhà mạng.
+    \item \textbf{Bufferbloat và đồng bộ tắc nghẽn do Tail-Drop:} Hàng đợi Tail-Drop chỉ bỏ gói khi bộ đệm đã đầy hoàn toàn, tạo ra độ trễ xếp hàng lớn kéo dài và khiến nhiều luồng TCP đồng loạt cắt giảm cửa sổ tắc nghẽn cùng lúc.
+    \item \textbf{Nghẽn đầu hàng đợi nội lớp (Intra-class Head-of-Line Blocking):} Trước khi thu hẹp \texttt{ACL-QOS-POS-COLD}, dải rộng \texttt{10.100.0.0/16} khiến lưu lượng Camera và Guest Wi-Fi tràn vào lớp ưu tiên $35\%$. Ngay cả khi đã sửa ACL về đúng 6 dòng địa chỉ máy chủ (\texttt{10.10.20.10}, \texttt{10.10.20.11}, \texttt{10.11.20.10}), máy chủ \texttt{HQ-SRV1} vẫn đồng thời phục vụ cả giao dịch thu ngân POS kích thước nhỏ ($450\text{ B}$), cảnh báo kho lạnh GSP ($256\text{ B}$) lẫn các luồng đồng bộ cơ sở dữ liệu ERP cỡ lớn ($1360\text{ B}$). Khi rơi chung vào Band 1 dùng Tail-Drop FIFO, các luồng đồng bộ lớn nhanh chóng lấp đầy hàng đợi và chặn các gói giao dịch POS nhỏ phía sau.
+    \item \textbf{Hạn chế của RED/WRED theo số gói:} Ngưỡng bỏ gói tính theo chiều dài hàng đợi phụ thuộc chặt vào tốc độ đường truyền cố định; khi lưu lượng chuyển sang tuyến dự phòng $10\text{ Mbps}$, cùng một ngưỡng số gói sẽ làm độ trễ xếp hàng tăng gấp đôi và vẫn không tách được luồng nhỏ khỏi luồng lớn.
+\end{itemize}
+
+\subsection{Giải pháp đề xuất: Shaper phân cấp kết hợp LLQ Policer và FQ-CoDel / COBALT}
+
+Để giải quyết đồng thời bài toán Bufferbloat và nghẽn đầu hàng đợi nội lớp, nhóm đề xuất kiến trúc hàng đợi phân cấp 3 tầng trên mặt phẳng dữ liệu WAN:
+
+\begin{enumerate}
+    \item \textbf{Tầng định hình tốc độ WAN ($19{,}8\text{ Mbps} = 99\%$ đường truyền):} Giữ điểm nghẽn nằm trong tầm kiểm soát của bộ định tuyến biên thay vì để tràn sang thiết bị nhà mạng.
+    \item \textbf{Tầng phân lớp và lập lịch ưu tiên (\texttt{PrioQueueDisc} + \texttt{PharmaQosPacketFilter}):} Phân tách lưu lượng vào ba băng tần độc lập. Band 0 dành riêng cho thoại DSCP EF được bảo vệ bởi bộ giới hạn lưu lượng \texttt{TbfQueueDisc} ở mức $20\%$ WAN ($4{,}0\text{ Mbps}$), giúp giữ độ trễ thoại thấp mà vẫn ngăn chặn tình trạng bão lưu lượng EF chiếm hết băng thông nghiệp vụ.
+    \item \textbf{Tầng quản lý hàng đợi chủ động cho Band 1 và Band 2 bằng \texttt{FQ-CoDel} (RFC 8290) hoặc \texttt{COBALT}:}
+    Khác với Tail-Drop hay RED đo theo số gói, thuật toán CoDel (RFC 8289) đo trực tiếp thời gian lưu trú của từng gói tin trong hàng đợi theo công thức:
+    \begin{equation}
+        \tau_{\mathrm{sojourn}} = t_{\mathrm{dequeue}} - t_{\mathrm{enqueue}}
+    \end{equation}
+    Khi $\tau_{\mathrm{sojourn}}$ vượt ngưỡng mục tiêu \texttt{Target} ($5\text{ ms}$) liên tục trong một cửa sổ \texttt{Interval} ($100\text{ ms}$), bộ điều khiển chủ động bỏ gói ở đầu hàng đợi theo quy luật $\mathrm{Interval}/\sqrt{\mathrm{count}}$. Vì tham số tính theo đơn vị thời gian, thuật toán tự thích nghi với mọi tốc độ WAN ($10\text{ Mbps}$ hay $20\text{ Mbps}$). Quan trọng hơn, \texttt{FQ-CoDel} băm bộ 5 trường (\textit{5-tuple}) vào $1024$ hàng đợi con lập lịch theo \textit{Deficit Round Robin} (\texttt{Quantum = 1514 B}) và ưu tiên danh sách luồng mới/thưa (\texttt{new\_flows}). Nhờ đặc tính này, các gói thu ngân POS ($450\text{ B}$) và cảnh báo kho lạnh GSP ($256\text{ B}$) được phục vụ trước các luồng voi ERP Sync ($1360\text{ B}$), triệt tiêu tận gốc nghẽn đầu hàng đợi nội lớp. Thuật toán \texttt{COBALT} (kết hợp CoDel với xác suất bỏ gói thích nghi BLUE) cũng được đưa vào ma trận đối chứng 35 cấu hình (6 phương án $\times$ 4 mức tải $70\%$--$120\%$, khảo sát \texttt{Target} $2/5/10\text{ ms}$, và khảo sát ngưỡng VoIP Policer $15\%/20\%/25\%$ ở cao điểm $38$ và $50$ cuộc gọi).
+\end{enumerate}
+
+\subsection{Sự cố kỹ thuật trên NS-3.49, bản vá mã nguồn và trạng thái kết quả}
+
+Trong quá trình chạy thực nghiệm kịch bản 1 trên phiên bản \texttt{ns-3.49} (nhật ký \texttt{note\_1127.txt}), nhóm ghi nhận hai vấn đề kỹ thuật liên quan trực tiếp đến cơ chế khởi tạo hàng đợi phân cấp của \texttt{ns-3}:
+
+\begin{enumerate}
+    \item \textbf{Lỗi khởi tạo \texttt{FqCoDelQueueDisc} khi làm hàng đợi con:} Khi gắn \texttt{FqCoDelQueueDisc} làm nút con bên dưới \texttt{PrioQueueDisc}, chương trình dừng đột ngột tại bước kiểm tra cấu hình với thông báo \texttt{NS\_ASSERT failed, cond="ok", msg="The queue disc configuration is not correct"} tại tệp \texttt{src/traffic-control/model/queue-disc.cc:388}. Nguyên nhân là thuộc tính \texttt{m\_quantum} không tự động kế thừa MTU từ thiết bị mạng gốc khi lồng nhiều tầng, dẫn đến giá trị bằng $0$ và làm hàm \texttt{CheckConfig()} thất bại.
+    \item \textbf{Xung đột hai tầng Token Bucket (\texttt{TbfQueueDisc} lồng nhau):} Ở lần chạy thử 23 cấu hình ban đầu (tạm ẩn nhánh \texttt{FqCoDel} trong \texttt{opt1\_aqm\_qos\_comparison.csv}), việc lồng một \texttt{TbfQueueDisc} định hình tổng bên ngoài \texttt{PrioQueueDisc} chứa thêm một \texttt{TbfQueueDisc} giới hạn VoIP ở Band 0 đã gây hiện tượng bỏ đói token trong nhân \texttt{ns-3}, khiến tỷ lệ mất gói VoIP tăng bất thường lên $97{,}69\%$ ở nhánh \texttt{CiscoFixed} và $45{,}89\%$--$88{,}44\%$ ở nhánh \texttt{PrioRed}/\texttt{Cobalt} khi tải đạt $100\%$--$120\%$.
+\end{enumerate}
+
+Nhóm đã xác định rõ nguyên nhân gốc và hoàn thiện bản vá C++ trong tệp \texttt{pharma\_opt\_scenario1\_aqm\_qos.cc}: (i) truyền tường minh tham số \texttt{Quantum = 1514} byte cho mọi thực thể \texttt{FqCoDelQueueDisc}; (ii) gỡ bỏ tầng \texttt{TbfQueueDisc} lồng ngoài, đặt trực tiếp \texttt{PrioQueueDisc} làm hàng đợi gốc trên liên kết WAN đã được định hình ở mức $19{,}8\text{ Mbps}$ ($99\%$ băng thông) kèm \texttt{TxQueue = 1p}; và (iii) tăng tham số \texttt{Burst = 16000} byte cho \texttt{TbfQueueDisc} tại Band 0 nhằm hấp thụ các cụm gói thoại G.711 mà không gây rớt gói giả.
+
+Do lần chạy lại trọn bộ 35/35 cấu hình sau bản vá trên máy ảo Ubuntu đang chờ tổng hợp dữ liệu cuối cùng, nhóm giữ nguyên tắc trung thực học thuật, không sử dụng số liệu chưa hoàn chỉnh của đợt chạy 23 lượt và không tự suy diễn kết quả của \texttt{FqCoDel}. Khung giữ chỗ dưới đây được đặt sẵn để chèn bảng số liệu và biểu đồ hoàn chỉnh ngay khi kết thúc đợt chạy 35/35.
+
+\begin{tcolorbox}[colback=orange!5!white, colframe=orange!75!black, title={\textbf{PLACEHOLDER --- Đang chờ cập nhật kết quả chạy lại 35/35 cấu hình (Kịch bản 1)}}]
+\textbf{Hạng mục cần bổ sung sau khi chạy lại \texttt{pharma\_opt\_scenario1\_aqm\_qos --scheme=All} trên Ubuntu \texttt{ns-3.49}:}
+\begin{itemize}
+    \item \textbf{Biểu đồ so sánh 4 khung (\texttt{Hình 4.x}):} Tệp \texttt{../Package\_2\_ns3\_Simulation/ns3\_simulation/results/fig2\_opt1\_aqm\_qos\_vs\_cisco.png} được vẽ lại từ đủ 35 cấu hình sau bản vá \texttt{Quantum=1514} và gỡ lồng \texttt{TbfQueueDisc}.
+    \item \textbf{Bảng số liệu đối chiếu đầy đủ (\texttt{Bảng 4.x}):} Tổng hợp các chỉ số \texttt{VoIP Delay Mean/$p_{99}$}, \texttt{VoIP Loss}, \texttt{POS/GSP Delay $p_{99}$}, \texttt{Band 1/Band 2 Sojourn $p_{99}$} và \texttt{Total Goodput} từ \texttt{opt1\_aqm\_qos\_comparison.csv} (35 dòng) cho cả 6 phương án (\texttt{DropTail}, \texttt{CiscoBuggy}, \texttt{CiscoFixed}, \texttt{PrioRed}, \texttt{Cobalt}, \texttt{FqCoDel}), kèm khảo sát độ nhạy \texttt{Target} ($2/5/10\text{ ms}$) và ngưỡng VoIP Policer ($15\%/20\%/25\%$).
+    \item \textbf{Ảnh chụp terminal xác nhận:} Cập nhật \texttt{IMG-NS3-03\_Run\_Opt1\_AQM\_Terminal.png} hiển thị thông báo hoàn tất đủ 35/35 lượt chạy.
+\end{itemize}
+\end{tcolorbox}
+
+\section{Cải tiến 2: Tối ưu kiểm soát tắc nghẽn TCP và kích thước khung MSS trên WAN suy hao}\label{sec:ns3-opt2-tcp}
+
+\subsection{Ba vấn đề thực tiễn của TCP dựa trên mất gói qua đường hầm WAN/4G}
+
+Các kết nối đồng bộ dữ liệu ERP giữa \texttt{HQ-SRV1} và \texttt{DR-SRV} (qua \texttt{DCI1}) cũng như kết nối từ các chi nhánh khi chuyển sang đường dự phòng \texttt{ISP-B/4G} đều chạy qua đường hầm GRE over IPsec (\texttt{MTU 1400 B}). Mặc định, hệ điều hành máy chủ và máy trạm sử dụng các thuật toán TCP dựa trên mất gói (\textit{Loss-based TCP}) như NewReno (RFC 6582) hoặc CUBIC (RFC 8312). Cách tiếp cận này gây ra ba hệ lụy lớn trong môi trường WAN doanh nghiệp:
+
+\begin{enumerate}
+    \item \textbf{Sụp đổ thông lượng trên đường truyền suy hao ngẫu nhiên và mất cụm 4G:} Do coi mọi gói tin bị thất lạc là dấu hiệu tràn bộ đệm, cả NewReno lẫn CUBIC đều liên tục cắt giảm cửa sổ tắc nghẽn (\texttt{cWnd}) khi gặp nhiễu vô tuyến hoặc lỗi gói rải rác trên ISP. Theo mô hình Mathis/Padhye, thông lượng hữu ích suy giảm theo quy luật tỷ lệ nghịch với căn bậc hai của tỷ lệ mất gói:
+    \begin{equation}
+        \mathrm{Goodput}_{\mathrm{loss\text{-}based}} \approx \frac{\mathrm{MSS}}{\mathrm{RTT}} \cdot \frac{C}{\sqrt{p}}
+    \end{equation}
+    Khi tỷ lệ mất gói $p$ chỉ mới đạt $1\%$--$3\%$, thời gian đồng bộ một lô dữ liệu ERP $10\text{ MB}$ kéo dài từ vài giây lên hàng phút, đe dọa trực tiếp mục tiêu phục hồi dữ liệu (RPO) giữa trụ sở và trung tâm dự phòng.
+    \item \textbf{Khuếch đại mất gói gấp đôi khi quên kẹp \texttt{MSS 1360} trên \texttt{MTU 1400}:} Nếu đường hầm GRE/IPsec đặt \texttt{ip mtu 1400} nhưng bỏ sót lệnh \texttt{ip tcp adjust-mss 1360}, máy chủ vẫn gửi phân đoạn TCP dài $1460\text{ B}$ (tổng gói IP $1500\text{ B}$). Mỗi gói này buộc phải phân mảnh thành $2$ gói IPv4 con. Trên đường truyền có xác suất rớt gói $p$, chỉ cần $1$ trong $2$ mảnh bị mất thì toàn bộ phân đoạn bị hủy ở đích, làm xác suất mất phân đoạn tăng lên gần gấp đôi:
+    \begin{equation}
+        p_{\mathrm{seg}} = 1 - (1 - p)^2 \approx 2p
+    \end{equation}
+    \item \textbf{Mất công bằng liên giao thức và phình độ trễ trên hàng đợi FIFO sâu:} Nếu triển khai một thuật toán điều khiển tốc độ mới trên máy chủ trong khi bộ định tuyến biên vẫn dùng hàng đợi FIFO sâu truyền thống, các luồng CUBIC từ máy trạm sẽ lấp đầy bộ đệm làm tăng RTT lên trên $200\text{ ms}$, đồng thời gây tranh chấp băng thông lệch lạc giữa hai họ thuật toán.
+\end{enumerate}
+
+\subsection{Cơ chế kết hợp TCP BBR, Packet Pacing, MSS 1360 và FQ-CoDel}
+
+Nhóm đề xuất chuyển đổi tầng giao vận trên các máy chủ trung tâm sang thuật toán \textbf{TCP BBR} (\textit{Bottleneck Bandwidth and Round-trip Propagation time}) kết hợp \textbf{Packet Pacing}, duy trì kẹp chuẩn \texttt{MSS 1360} trên toàn bộ đường hầm GRE/IPsec và sử dụng hàng đợi \texttt{FQ-CoDel} tại router biên.
+
+Thay vì phản ứng bị động với gói rớt, TCP BBR ước lượng song song hai đại lượng vật lý của đường truyền: băng thông cổ chai $\widehat{\mathrm{BtlBw}}$ (lấy cực đại tốc độ phân phối thực tế trong $10$ chu kỳ RTT gần nhất) và độ trễ lan truyền nền $\widehat{\mathrm{RTprop}}$ (lấy cực tiểu RTT quan sát được trong cửa sổ trượt $10\text{ s}$). Máy trạng thái của BBR chuyển qua các pha \texttt{Startup}, \texttt{Drain}, chu kỳ 8 pha \texttt{ProbeBW} và định kỳ \texttt{ProbeRTT}, đồng thời sử dụng \textit{Packet Pacing} để rải đều gói tin theo đúng tốc độ $\widehat{\mathrm{BtlBw}}$ thay vì xả ồ ạt theo từng đợt. Khi xuất hiện mất gói $1\%$--$5\%$ do nhiễu 4G, BBR chỉ phát lại đúng các gói thiếu qua SACK mà không thu hẹp tốc độ phát. Khi kết hợp với \texttt{FQ-CoDel} tại router biên, cơ chế lập lịch DRR tách biệt hàng đợi giữa các luồng BBR và CUBIC, giúp kiểm soát độ trễ và đưa chỉ số công bằng Jain về sát $1{,}0$.
+
+\subsection{Kết quả thực nghiệm 60 kịch bản trên NS-3.49}
+
+Chương trình \texttt{pharma\_opt\_scenario2\_tcp\_wan.cc} được thực thi đầy đủ 60 cấu hình trên \texttt{ns-3.49} (tệp \texttt{ns3\_opt2\_tcp\_wan\_comparison.csv}), bao phủ bốn nhóm thí nghiệm: quét mất gói ngẫu nhiên trên \texttt{ISP-B} và \texttt{DCI1}, mất gói cụm $2$--$6$ gói, đối chứng \texttt{MSS 1360} với \texttt{MSS 1460}, và đánh giá công bằng liên giao thức.
+
+Bảng~\ref{tab:ns3-opt2-loss} tổng hợp kết quả quét mất gói ngẫu nhiên và mất gói cụm trên cả hai tuyến WAN trọng yếu (sử dụng \texttt{FQ-CoDel} và \texttt{MSS 1360}). Ở trạng thái không mất gói ($0{,}0\%$), cả ba thuật toán đều khai thác trên $91\%$ băng thông khả dụng. Tuy nhiên, ngay khi đường \texttt{ISP-B/4G} xuất hiện $1{,}0\%$ mất gói ngẫu nhiên, thông lượng của NewReno tụt xuống $0{,}77\text{ Mbps}$ ($108{,}71\text{ s}$ để đồng bộ $10\text{ MB}$) và CUBIC còn $1{,}26\text{ Mbps}$ ($66{,}35\text{ s}$), trong khi \textbf{TCP BBR vẫn duy trì $8{,}92\text{ Mbps}$ ($9{,}41\text{ s}$), nhanh gấp $7{,}06$ lần CUBIC}. Ở mức nhiễu nặng $5{,}0\%$, BBR vẫn đạt $8{,}13\text{ Mbps}$ ($10{,}31\text{ s}$), vượt CUBIC ($0{,}30\text{ Mbps}$, $277{,}91\text{ s}$) tới $26{,}93$ lần. Xu hướng tương tự lặp lại trên đường trục đồng bộ \texttt{DCI1} ($20\text{ Mbps}$, RTT $38\text{ ms}$): ở mức lỗi $1{,}0\%$, BBR hoàn tất đồng bộ $10\text{ MB}$ trong $4{,}62\text{ s}$ ($18{,}17\text{ Mbps}$) so với $41{,}38\text{ s}$ ($2{,}03\text{ Mbps}$) của CUBIC. Dưới mô hình mất gói theo cụm $2$--$6$ gói trên \texttt{ISP-B}, BBR đạt $9{,}11\text{ Mbps}$ tại mức $1{,}0\%$ và $8{,}89\text{ Mbps}$ tại mức $3{,}0\%$ (gấp $8{,}03$ lần CUBIC).
+
+\begin{table}[H]
+\centering
+\caption{So sánh hiệu năng TCP NewReno, CUBIC và BBR dưới mất gói ngẫu nhiên và mất gói cụm (\texttt{ns3\_opt2\_tcp\_wan\_comparison.csv})}\label{tab:ns3-opt2-loss}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Tuyến \& Mô hình lỗi} & \textbf{Mất gói} & \textbf{NewReno} & \textbf{CUBIC} & \textbf{BBR} & \textbf{Tỷ số BBR/CUBIC} \\
+ & (\%) & (Mbps / s) & (Mbps / s) & (Mbps / s) & (Goodput) \\
+\midrule
+\texttt{ISP-B} ($10\text{M}/64\text{ms}$), Rate & 0,0 & 9,32 / 9,01 & 9,37 / 8,95 & 9,18 / 9,14 & $0{,}98\times$ \\
+\texttt{ISP-B} ($10\text{M}/64\text{ms}$), Rate & 0,1 & 3,83 / 21,91 & 4,56 / 18,41 & 9,21 / 9,11 & $2{,}02\times$ \\
+\texttt{ISP-B} ($10\text{M}/64\text{ms}$), Rate & 0,5 & 1,07 / 78,18 & 1,90 / 44,10 & 9,13 / 9,19 & $4{,}80\times$ \\
+\texttt{ISP-B} ($10\text{M}/64\text{ms}$), Rate & 1,0 & 0,77 / 108,71 & 1,26 / 66,35 & \textbf{8,92 / 9,41} & $\mathbf{7{,}06\times}$ \\
+\texttt{ISP-B} ($10\text{M}/64\text{ms}$), Rate & 3,0 & 0,36 / 232,56 & 0,53 / 158,76 & \textbf{8,63 / 9,72} & $\mathbf{16{,}34\times}$ \\
+\texttt{ISP-B} ($10\text{M}/64\text{ms}$), Rate & 5,0 & 0,18 / 479,58 & 0,30 / 277,91 & \textbf{8,13 / 10,31} & $\mathbf{26{,}93\times}$ \\
+\midrule
+\texttt{DCI1} ($20\text{M}/38\text{ms}$), Rate & 0,0 & 18,76 / 4,47 & 18,82 / 4,46 & 18,49 / 4,54 & $0{,}98\times$ \\
+\texttt{DCI1} ($20\text{M}/38\text{ms}$), Rate & 1,0 & 1,01 / 82,93 & 2,03 / 41,38 & \textbf{18,17 / 4,62} & $\mathbf{8{,}96\times}$ \\
+\texttt{DCI1} ($20\text{M}/38\text{ms}$), Rate & 3,0 & 0,49 / 171,73 & 1,01 / 83,06 & \textbf{17,49 / 4,80} & $\mathbf{17{,}32\times}$ \\
+\texttt{DCI1} ($20\text{M}/38\text{ms}$), Rate & 5,0 & 0,26 / 327,20 & 0,64 / 130,91 & \textbf{16,39 / 5,12} & $\mathbf{25{,}58\times}$ \\
+\midrule
+\texttt{ISP-B}, Burst ($2$--$6$ gói) & 1,0 & 1,63 / 51,36 & 2,37 / 35,46 & \textbf{9,11 / 9,21} & $\mathbf{3{,}85\times}$ \\
+\texttt{ISP-B}, Burst ($2$--$6$ gói) & 3,0 & 0,88 / 95,64 & 1,11 / 75,78 & \textbf{8,89 / 9,43} & $\mathbf{8{,}03\times}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng~\ref{tab:ns3-opt2-mss-fairness} định lượng hai yếu tố bổ trợ là kẹp \texttt{MSS 1360} và lựa chọn hàng đợi khi chạy chung BBR với CUBIC. Ở phần đối chứng MSS trên đường hầm \texttt{MTU 1400}, việc bỏ quên kẹp MSS (giữ \texttt{MSS 1460}) kích hoạt phân mảnh IPv4, khiến tỷ lệ mất phân đoạn ở mức lỗi $3{,}0\%$ tăng từ $5{,}04\%$ lên $8{,}15\%$ đối với CUBIC (Goodput giảm $24{,}6\%$ từ $0{,}504$ xuống $0{,}380\text{ Mbps}$, thời gian đồng bộ $10\text{ MB}$ kéo dài từ $166{,}50\text{ s}$ lên $220{,}90\text{ s}$) và từ $6{,}14\%$ lên $8{,}06\%$ đối với BBR ($8{,}669$ xuống $8{,}125\text{ Mbps}$). Khi phối hợp đồng thời \texttt{BBR + MSS 1360} thay cho cấu hình mặc định \texttt{CUBIC + MSS 1460} ở mức lỗi $3{,}0\%$, tốc độ đồng bộ tăng từ $0{,}380\text{ Mbps}$ lên $8{,}669\text{ Mbps}$, tức nhanh hơn $22{,}8$ lần.
+
+Ở phần đánh giá công bằng liên giao thức (phần dưới Bảng~\ref{tab:ns3-opt2-mss-fairness}), khi chạy $1$ luồng BBR cùng $3$ luồng CUBIC trên hàng đợi nông \texttt{DropTail60}, BBR chiếm $4{,}73\text{ Mbps}$ trong khi mỗi luồng CUBIC chỉ còn $1{,}66\text{ Mbps}$, kéo chỉ số Jain xuống $0{,}7428$. Trên hàng đợi sâu \texttt{Fifo200}, dù tỷ lệ chia băng thông cải thiện nhẹ (\texttt{Jain = 0,8728}), độ trễ trung bình bị đẩy vọt lên $209{,}31\text{ ms}$ ($p_{99} = 240{,}00\text{ ms}$). Ngược lại, hàng đợi \texttt{FQ-CoDel} đưa chỉ số công bằng lên mức gần tuyệt đối: \texttt{Jain = 0,9955} cho tổ hợp $1\text{ BBR} + 1\text{ CUBIC}$ ($5{,}00$ so với $4{,}37\text{ Mbps}$) và \texttt{Jain = 0,9974} cho tổ hợp $1\text{ BBR} + 3\text{ CUBIC}$ ($2{,}56$ so với $2{,}26\text{ Mbps}$ mỗi luồng), đồng thời giảm $31{,}0\%$ độ trễ trung bình so với \texttt{Fifo200}.
+
+\begin{table}[H]
+\centering
+\caption{Ảnh hưởng của kẹp \texttt{MSS 1360} và công bằng liên giao thức BBR--CUBIC trên \texttt{ISP-B} ($10\text{ Mbps}$)}\label{tab:ns3-opt2-mss-fairness}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\multicolumn{7}{l}{\textbf{A. Đối chứng \texttt{MSS 1360} (không phân mảnh) và \texttt{MSS 1460} (phân mảnh 2 gói trên \texttt{MTU 1400})}} \\
+\midrule
+\textbf{Cấu hình} & \textbf{Mất gói} & \textbf{Goodput} & \textbf{Mất thực tế} & \textbf{Sync 10 MB} & \textbf{Avg RTT} & \textbf{Ghi chú} \\
+ & (\%) & (Mbps) & (\%) & (s) & (ms) & \\
+\midrule
+CUBIC + \texttt{MSS 1360} & 1,0 & 1,108 & 2,04 & 75,74 & 66,68 & Không phân mảnh \\
+CUBIC + \texttt{MSS 1460} & 1,0 & 0,918 & 2,65 & 91,36 & 66,78 & Giảm $17{,}1\%$ Goodput \\
+CUBIC + \texttt{MSS 1360} & 3,0 & 0,504 & 5,04 & 166,50 & 66,69 & Không phân mảnh \\
+CUBIC + \texttt{MSS 1460} & 3,0 & 0,380 & 8,15 & 220,90 & 66,80 & Giảm $24{,}6\%$ Goodput \\
+BBR + \texttt{MSS 1360} & 3,0 & \textbf{8,669} & 6,14 & \textbf{9,68} & 116,70 & Nhanh $22{,}8\times$ CUBIC+1460 \\
+BBR + \texttt{MSS 1460} & 3,0 & 8,125 & 8,06 & 10,32 & 92,50 & Mất gói tăng do phân mảnh \\
+\midrule
+\multicolumn{7}{l}{\textbf{B. Công bằng liên giao thức giữa BBR và CUBIC ($0\%$ mất gói, \texttt{MSS 1360})}} \\
+\midrule
+\textbf{Hàng đợi} & \textbf{Tổ hợp luồng} & \textbf{BBR} & \textbf{CUBIC/luồng} & \textbf{Avg RTT} & \textbf{$p_{99}$ RTT} & \textbf{Jain Index} \\
+ & & (Mbps) & (Mbps) & (ms) & (ms) & \\
+\midrule
+\texttt{DropTail60} & 1 BBR + 1 CUBIC & 5,85 & 3,53 & 142,21 & 159,00 & 0,9421 \\
+\texttt{DropTail60} & 1 BBR + 3 CUBIC & 4,73 & 1,66 & 141,25 & 160,00 & 0,7428 \\
+\texttt{Fifo200} & 1 BBR + 1 CUBIC & 4,64 & 4,75 & 185,35 & 240,00 & 0,9999 \\
+\texttt{Fifo200} & 1 BBR + 3 CUBIC & 3,73 & 2,48 & 209,31 & 240,00 & 0,8728 \\
+\texttt{FqCoDel} & 1 BBR + 1 CUBIC & \textbf{5,00} & \textbf{4,37} & \textbf{138,00} & 291,00 & \textbf{0,9955} \\
+\texttt{FqCoDel} & 1 BBR + 3 CUBIC & \textbf{2,56} & \textbf{2,26} & \textbf{144,33} & 369,00 & \textbf{0,9974} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Biểu đồ tổng hợp bốn khung từ dữ liệu \texttt{ns-3.49} thật được trình bày trong Hình~\ref{fig:ns3-opt2-fig3}, kèm ảnh chụp nhật ký hoàn tất 60 lượt chạy (Hình~\ref{fig:ns3-opt2-term}) và danh sách các tệp kết quả CSV, chuỗi thời gian và \texttt{FlowMonitor} XML xuất ra trên máy ảo Ubuntu (Hình~\ref{fig:ns3-results-files}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{../Package_2_ns3_Simulation/ns3_simulation/results/fig3_opt2_bbr_vs_cubic_newreno.png}
+\caption{Kết quả thực nghiệm Cải tiến 2 trên NS-3.49: So sánh TCP BBR, CUBIC và NewReno theo tỷ lệ mất gói, diễn biến thời gian, kẹp MSS 1360 và công bằng liên giao thức}\label{fig:ns3-opt2-fig3}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../Package_2_ns3_Simulation/screenshots_to_capture/IMG-NS3-04_Run_Opt2_TCP_Terminal.png}
+\caption{Nhật ký thực thi hoàn tất 60 cấu hình Kịch bản 2 (\texttt{pharma\_opt\_scenario2\_tcp\_wan}) trên NS-3.49}\label{fig:ns3-opt2-term}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{../Package_2_ns3_Simulation/screenshots_to_capture/IMG-NS3-05_Results_XML_CSV_PNG.png}
+\caption{Các tệp dữ liệu thực nghiệm CSV, chuỗi thời gian, biểu đồ PNG và đầu ra \texttt{FlowMonitor} XML trên Ubuntu}\label{fig:ns3-results-files}
+\end{figure}
+
+\section{Khuyến nghị triển khai thực tế từ kết quả mô phỏng NS-3}\label{sec:ns3-deployment}
+
+Từ các bằng chứng định lượng thu thập trên \texttt{ns-3.49}, nhóm rút ra ba khuyến nghị kỹ thuật có thể áp dụng trực tiếp vào hệ thống mạng chuỗi nhà thuốc theo lộ trình từ ngắn hạn đến dài hạn:
+
+\begin{enumerate}
+    \item \textbf{Chuẩn hóa cấu hình tức thời trên các Router Cisco IOS hiện hữu:} Duy trì nghiêm ngặt 6 dòng máy chủ đích trong \texttt{ACL-QOS-POS-COLD}, bọc chính sách \texttt{PM-WAN-QOS} bên trong một lớp \texttt{shape average} ở mức $98\%$--$99\%$ gói cước nhà mạng kèm \texttt{qos pre-classify} trên mọi giao diện Tunnel, đồng thời kiểm soát $100\%$ đường hầm GRE/IPsec đều giữ cặp tham số \texttt{ip mtu 1400} và \texttt{ip tcp adjust-mss 1360}.
+    \item \textbf{Kích hoạt TCP BBR và bộ lập lịch FQ trên máy chủ trung tâm:} Trên các máy chủ Linux vận hành hệ thống ERP và đồng bộ dữ liệu tại trụ sở (\texttt{HQ-SRV1}) cũng như trung tâm dự phòng (\texttt{DR-SRV}), chỉ cần cấu hình tham số nhân \texttt{net.core.default\_qdisc=fq} và \texttt{net.ipv4.tcp\_congestion\_control=bbr} qua \texttt{sysctl} mà không cần sửa đổi ứng dụng hay tác động tới các máy thu ngân POS.
+    \item \textbf{Lộ trình nâng cấp SD-WAN đo SLA chủ động và AQM thế hệ mới:} Do OSPF truyền thống không thể phát hiện suy hao ngầm (\textit{Brownout} trong EXP-C), giai đoạn mở rộng quy mô chuỗi nhà thuốc cần bổ sung cơ chế thăm dò chất lượng đường truyền chủ động (IP SLA/BFD hoặc nền tảng SD-WAN) để tự động chuyển hướng lưu lượng khi độ trễ vượt $150\text{ ms}$ hoặc mất gói vượt $2\%$, kết hợp bật \texttt{FQ-CoDel} trên các bộ định tuyến biên thế hệ mới nhằm bảo vệ đồng thời cả thoại VoIP, giao dịch POS và cảnh báo kho lạnh GSP.
+\end{enumerate}
